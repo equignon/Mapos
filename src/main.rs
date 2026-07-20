@@ -2,17 +2,21 @@ mod styles;
 mod scripts;
 
 use std::collections::HashMap;
-use iced::{Application, Color, Element, Length, Settings, Point};
+use std::path::PathBuf;
+use iced::{Application, Color, Element, Length, Settings, Point, Rectangle};
 use iced::widget::{button, canvas, container, Canvas, Container, column, row};
-use image::DynamicImage;
-use iced::widget::canvas::Program;
+use iced::widget::canvas::{Image, Program};
+use iced::widget::image;
+use iced::Radians;
+use iced::Task;
 use crate::styles::containers;
 
 // Define core struct using a hashmap with:
-//      maps: HashMap<usize, DynamicImage>: tab id and associated stitched image
-//      sites: HashMap<usize, HashMap<Point, String>>: tab id and associated lamella sites and annotations
+//      maps: PathBuf: path to stitched image
+//      sites: HashMap<Site, String>: lamella sites and annotations
 struct Mapos {
-    maps: DynamicImage,
+    maps: PathBuf,
+    handle: Option<image::Handle>,
     sites: HashMap<Site, String>,
 }
 
@@ -22,6 +26,7 @@ struct Mapos {
 enum Message {
     LoadProject,
     DeleteProject,
+    AddMap(PathBuf),
     ResizeImage,
     RotateImage,
     AddLamellaSite,
@@ -29,9 +34,9 @@ enum Message {
 }
 
 // Canvas struct
-struct ImageCanvas<'a> {
-    stitched_map: &'a DynamicImage,
-    annotated_sites: &'a HashMap<Site, String>,
+struct ImageCanvas {
+    handle: Option<image::Handle>,
+    annotated_sites: Option<HashMap<Site, String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -40,7 +45,7 @@ struct Site {
     y: i32,
 }
 
-impl<'a> Program<Message> for ImageCanvas<'a> {
+impl<'a> Program<Message> for ImageCanvas {
     type State = ();
 
     fn draw(
@@ -48,10 +53,26 @@ impl<'a> Program<Message> for ImageCanvas<'a> {
         _state: &Self::State,
         renderer: &iced::Renderer,
         _theme: &iced::Theme,
-        bounds: iced::Rectangle,
+        bounds: Rectangle,
         _cursor: iced::mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+        if let Some(handle) = &self.handle {
+            frame.draw_image(Rectangle {
+                x: 0.0,
+                y: 0.0,
+                width: 400.0,
+                height: 400.0,
+            }, Image {
+                handle: handle.clone(),
+                filter_method: Default::default(),
+                rotation: Radians(0.0),
+                border_radius: Default::default(),
+                opacity: 1.0,
+                snap: false,
+            });
+        }
 
         vec!{frame.into_geometry()}
     }
@@ -60,19 +81,27 @@ impl<'a> Program<Message> for ImageCanvas<'a> {
 impl Mapos {
     fn new() -> Self {
         Self {
-            maps: DynamicImage::new_luma8(256, 256),
+            maps: PathBuf::new(),
+            handle: None,
             sites: HashMap::new(),
         }
     }
 
-    fn update(&mut self, message: Message) {
+    fn update(&mut self, message: Message) -> Task <Message> {
         match message {
-            Message::LoadProject => { scripts::functions::load_project(); },
-            Message::DeleteProject => {},
-            Message::ResizeImage => {},
-            Message::RotateImage => {},
-            Message::AddLamellaSite => {},
-            Message::DeleteLamellaSite => {},
+            Message::LoadProject => {
+                if let Some(msg) = scripts::functions::load_project() {
+                    Task::done(msg)
+                } else {
+                    Task::none()
+                }
+            },
+            Message::AddMap(path) => {
+                self.maps = path.clone();
+                self.handle = Some(image::Handle::from_path(path));
+                Task::none()
+            }
+            _ => Task::none(),
         }
     }
 
@@ -86,8 +115,8 @@ impl Mapos {
 
         // Canvas
         let canvas = Canvas::new(ImageCanvas {
-            stitched_map: &self.maps,
-            annotated_sites: &self.sites,
+            handle: self.handle.clone(),
+            annotated_sites: None,
         })
         .width(Length::Fill)
         .height(Length::Fill);

@@ -4,38 +4,41 @@ mod scripts;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use iced::{Application, Color, Element, Length, Settings, Point, Rectangle};
-use iced::widget::{button, canvas, container, Canvas, Container, column, row};
+use iced::widget::{button, canvas, container, Canvas, Container, column, row, combo_box, ComboBox};
 use iced::widget::canvas::{Image, Program};
-use iced::widget::image;
+use iced::widget::image as iced_image;
 use iced::Radians;
 use iced::Task;
+use image::RgbaImage;
 use crate::styles::containers;
 
-// Define core struct using a hashmap with:
-//      maps: PathBuf: path to stitched image
-//      sites: HashMap<Site, String>: lamella sites and annotations
+//======================================= Application state ======================================//
 struct Mapos {
-    maps: PathBuf,
-    handle: Option<image::Handle>,
+    project_folder: PathBuf,
+    grid_maps: HashMap<String, RgbaImage>,
+    grids: combo_box::State<String>,
+    selected_grid: Option<String>,
+    handle: Option<iced_image::Handle>,
     sites: HashMap<Site, String>,
 }
 
-// Iced app messages
+//===================================== Application messages =====================================//
 
 #[derive(Clone)]
 enum Message {
     LoadProject,
     DeleteProject,
-    AddMap(PathBuf),
+    AddMap(HashMap<String, RgbaImage>),
+    GridSelected(String),
     ResizeImage,
     RotateImage,
     AddLamellaSite,
     DeleteLamellaSite,
 }
 
-// Canvas struct
+//======================================== Canvas strucs =========================================//
 struct ImageCanvas {
-    handle: Option<image::Handle>,
+    handle: Option<iced_image::Handle>,
     annotated_sites: Option<HashMap<Site, String>>,
 }
 
@@ -44,6 +47,8 @@ struct Site {
     x: i32,
     y: i32,
 }
+
+//======================================== Canvas program ========================================//
 
 impl<'a> Program<Message> for ImageCanvas {
     type State = ();
@@ -78,10 +83,17 @@ impl<'a> Program<Message> for ImageCanvas {
     }
 }
 
+//======================================== Application GUI =======================================//
+
 impl Mapos {
     fn new() -> Self {
+        let keys: Vec<String> = Vec::new();
+
         Self {
-            maps: PathBuf::new(),
+            project_folder: PathBuf::new(),
+            grid_maps: HashMap::new(),
+            grids: combo_box::State::new(keys),
+            selected_grid: None,
             handle: None,
             sites: HashMap::new(),
         }
@@ -96,9 +108,14 @@ impl Mapos {
                     Task::none()
                 }
             },
-            Message::AddMap(path) => {
-                self.maps = path.clone();
-                self.handle = Some(image::Handle::from_path(path));
+            Message::AddMap(grid_maps) => {
+                self.grid_maps = grid_maps;
+
+                let keys: Vec<String> = self.grid_maps.keys().cloned().collect();
+
+                self.grids = combo_box::State::new(keys);
+                //self.project_folder = path.clone();
+                //self.handle = Some(iced_image::Handle::from_path(path));
                 Task::none()
             }
             _ => Task::none(),
@@ -110,10 +127,16 @@ impl Mapos {
 
         let load_image = button("Load").on_press(Message::LoadProject);
         let delete_image = button("Delete").on_press(Message::DeleteProject);
+        let grid_select = ComboBox::new(
+            &self.grids,
+            "Select grid...",
+            self.selected_grid.as_ref(),
+            Message::GridSelected,
+        );
 
-        let toolbar = container(row![load_image, delete_image].spacing(10)).style(|_| containers::toolbar());
+        let toolbar = container(row![load_image, delete_image, grid_select].spacing(10)).style(|_| containers::toolbar());
 
-        // Canvas
+        /*--------------------------------------- Canvas -----------------------------------------*/
         let canvas = Canvas::new(ImageCanvas {
             handle: self.handle.clone(),
             annotated_sites: None,
@@ -125,6 +148,8 @@ impl Mapos {
             .width(Length::Fill)
             .height(Length::Fill)
             .style(|_| containers::canvas());
+
+        /*--------------------------------------- Layout -----------------------------------------*/
 
         column![toolbar, canvas_container].padding(10).spacing(10).height(Length::Fill).into()
     }

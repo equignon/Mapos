@@ -1,9 +1,10 @@
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::path::PathBuf;
 use image::{GenericImage, ImageBuffer, RgbaImage};
 use crate::Message;
 use rfd::FileDialog;
-use crate::scripts::xml_parser::parse_xml;
+use crate::scripts::xml_parser::{parse_xml, Tile};
 
 fn check_project_struct(folder: &PathBuf) -> Option<PathBuf> {
     // Function that checks if required files are present. Pretty basic for now
@@ -18,26 +19,25 @@ fn check_project_struct(folder: &PathBuf) -> Option<PathBuf> {
     }
 }
 
-pub(crate) fn load_project() -> Option<Message> {
-    // Load Maps project folder
-    let folder = FileDialog::new()
-        .set_directory(".")
-        .pick_folder()?;
+fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Tile>>) -> HashMap<String, RgbaImage> {
+    // Create a variable as Tile Set folder name changes over grids
+    let mut iteration: u32 = 1;
 
-    // Check if the directory contains the MapsProject.xml file
-    let xml_path = check_project_struct(&folder)?;
-
-    // XML parsing using quick-xml
-    let data_tileset = parse_xml(xml_path);
+    let mut grid_maps: HashMap<String, RgbaImage> = HashMap::new();
 
     for (grid, tileset) in data_tileset.iter() {
-        let grid_maps: HashMap<String, RgbaImage> = HashMap::new();
-
         // Create path to the actual tiles
-        let tileset_path = folder
-            .join("LayersData")
-            .join(grid.to_string())
-            .join("Tile Set");
+        let tileset_path = if iteration == 1 {
+            folder
+                .join("LayersData")
+                .join(grid.to_string())
+                .join("Tile Set")
+        } else {
+            folder
+                .join("LayersData")
+                .join(grid.to_string())
+                .join(format!("Tile Set ({})", iteration))
+        };
 
         // Determine the stitched map size
         let max_row = tileset.iter().map(|t| t.row).max().unwrap();
@@ -63,12 +63,27 @@ pub(crate) fn load_project() -> Option<Message> {
             stitched_map.copy_from(&tile_img.to_rgba8(), x as u32, y as u32).expect("Error processing tile");
         }
 
-        // Temporary code to save map and check it over
-        let output = folder.join(format!("{}_stitched.tif", grid));
-        stitched_map.save(&output).unwrap();
+        iteration += 1;
 
-        println!("Saved {}", output.display());
+        grid_maps.insert(grid.to_string(), stitched_map);
     }
+    grid_maps
+}
 
-    Some(Message::AddMap(folder))
+pub(crate) fn load_project() -> Option<Message> {
+    // Load Maps project folder
+    let folder = FileDialog::new()
+        .set_directory(".")
+        .pick_folder()?;
+
+    // Check if the directory contains the MapsProject.xml file
+    let xml_path = check_project_struct(&folder)?;
+
+    // XML parsing using quick-xml
+    let data_tileset = parse_xml(xml_path);
+
+    // Stitch maps
+    let grid_maps = stitch_maps(folder, data_tileset);
+
+    Some(Message::AddMap(grid_maps))
 }

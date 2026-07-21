@@ -48,7 +48,36 @@ struct AnyType {
     #[serde(rename = "tilesForSerialization")]
     tiles_for_serialization: Option<TilesForSerialization>,
 
+    #[serde(rename = "scanResolution")]
+    scan_res: Option<ScanRes>,
+
+    #[serde(rename = "overlapHorizontal")]
+    overlap_horizontal: Option<HOverlap>,
+
+    #[serde(rename = "overlapVertical")]
+    overlap_vertical: Option<VOverlap>
+
     // TODO add for AnnotationLayer
+}
+
+#[derive(Deserialize, Debug)]
+struct ScanRes {
+    #[serde(rename = "height")]
+    h: i32,
+    #[serde(rename = "width")]
+    w: i32,
+}
+
+#[derive(Deserialize, Debug)]
+struct HOverlap {
+    #[serde(rename = "_value")]
+    overlap: i32
+}
+
+#[derive(Deserialize, Debug)]
+struct VOverlap {
+    #[serde(rename = "_value")]
+    overlap: i32
 }
 
 #[derive(Deserialize, Debug)]
@@ -92,10 +121,14 @@ struct LamellaSite {
 }
 
 #[derive(Debug)]
-struct Tile {
-    col: i32,
-    row: i32,
-    filename: String,
+pub struct Tile {
+    pub col: i32,
+    pub row: i32,
+    pub height: i32,
+    pub width: i32,
+    pub vertical_overlap: i32,
+    pub horizontal_overlap: i32,
+    pub filename: String,
 }
 
 enum LamellaStatus {
@@ -110,14 +143,13 @@ enum LayerType {
     AnnotationLayer,
 }
 
-pub fn parse_xml(path: PathBuf) {
+pub fn parse_xml(path: PathBuf) -> HashMap<String, Vec<Tile>> {
     // Read XML as String
     let xml = std::fs::read_to_string(path).unwrap();
 
     // Parse XML using serde
     let tiles: PerseusProject = from_str(&xml).expect("REASON");
 
-    // Structure: <grid_name, <>>
     let mut data_tileset: HashMap<String, Vec<Tile>> = HashMap::new();
     let mut data_lamellae: HashMap<String, Vec<LamellaSite>> = HashMap::new();
 
@@ -132,6 +164,13 @@ pub fn parse_xml(path: PathBuf) {
             // Check the anyType type
             match layer.kind {
                 LayerType::TileLayer => {
+                    let scan_res = layer.scan_res.as_ref().unwrap();
+                    let height = scan_res.h;
+                    let width = scan_res.w;
+
+                    let horizontal_overlap = layer.overlap_horizontal.as_ref().unwrap().overlap;
+                    let vertical_overlap = layer.overlap_vertical.as_ref().unwrap().overlap;
+
                     for tile in layer.tiles_for_serialization {
                         for tile_data in tile.tiles {
                             if tile_data.acquired {
@@ -144,6 +183,10 @@ pub fn parse_xml(path: PathBuf) {
                                     tiles.push(Tile {
                                         col,
                                         row,
+                                        height,
+                                        width,
+                                        vertical_overlap,
+                                        horizontal_overlap,
                                         filename,
                                     });
                                 }
@@ -160,5 +203,5 @@ pub fn parse_xml(path: PathBuf) {
         }
         data_tileset.insert(grid_name.clone(), tiles);
     }
-    println!("{:#?}", data_tileset);
+    data_tileset
 }

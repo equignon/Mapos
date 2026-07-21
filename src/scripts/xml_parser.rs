@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
-use iced::exit;
 use serde::Deserialize;
 use quick_xml::de::from_str;
 
@@ -171,7 +170,7 @@ pub fn parse_xml(path: PathBuf) -> HashMap<String, Vec<Tile>> {
                     let horizontal_overlap = layer.overlap_horizontal.as_ref().unwrap().overlap;
                     let vertical_overlap = layer.overlap_vertical.as_ref().unwrap().overlap;
 
-                    for tile in layer.tiles_for_serialization {
+                    if let Some(tile) = layer.tiles_for_serialization {
                         for tile_data in tile.tiles {
                             if tile_data.acquired {
                                 let col = tile_data.column;

@@ -3,7 +3,7 @@ use crate::scripts::xml_parser::{parse_xml, Tile};
 use std::fs;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use image::{imageops, GenericImage, GenericImageView, ImageBuffer, RgbaImage};
+use image::{imageops, DynamicImage, GenericImage, ImageBuffer, RgbaImage};
 use rfd::FileDialog;
 
 
@@ -53,15 +53,15 @@ fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Tile>>) -> ((f
         for tile in tileset.iter() {
             let img_path = &tileset_path.join(tile.filename.clone());
 
-            let tile_img = image::open(img_path).unwrap();
+            let mut tile_img = image::open(img_path).unwrap();
 
             if scale != 1 {
-                let tile_img = imageops::resize(
+                tile_img = DynamicImage::from(imageops::resize(
                     &tile_img,
                     tile.width / scale,
                     tile.height / scale,
                     imageops::FilterType::Nearest,
-                );
+                ));
             }
 
             let x = (tile.col * tile.width) / scale;

@@ -2,9 +2,8 @@ mod styles;
 mod scripts;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
-use iced::{Application, Color, Element, Length, Settings, Point, Rectangle, Vector};
-use iced::widget::{button, canvas, container, Canvas, Container, column, row, combo_box, ComboBox};
+use iced::{Element, Length, Point, Rectangle, Vector};
+use iced::widget::{button, canvas, container, Canvas, column, row, combo_box, ComboBox};
 use iced::widget::canvas::{Image, Program};
 use iced::widget::image as iced_image;
 use iced::Radians;
@@ -14,7 +13,6 @@ use crate::styles::containers;
 
 //======================================= Application state ======================================//
 struct Mapos {
-    project_folder: PathBuf,
     grid_maps: HashMap<String, RgbaImage>,
     grids: combo_box::State<String>,
     selected_grid: Option<String>,
@@ -33,10 +31,6 @@ enum Message {
     AddMap(((f32,f32), HashMap<String, RgbaImage>)),
     GridSelected(String),
     ChangeMap,
-    ResizeImage,
-    RotateImage,
-    AddLamellaSite,
-    DeleteLamellaSite,
 }
 
 //======================================== Canvas strucs =========================================//
@@ -91,7 +85,7 @@ impl<'a> Program<Message> for ImageCanvas {
                     viewport.y + viewport.height / 2.0,
                 );
 
-                frame.translate((Vector::new(center.x, center.y)));
+                frame.translate(Vector::new(center.x, center.y));
                 frame.rotate(Radians(self.rotation));
                 frame.translate(Vector::new(-center.x, -center.y));
 
@@ -209,7 +203,6 @@ impl Mapos {
         let keys: Vec<String> = Vec::new();
 
         Self {
-            project_folder: PathBuf::new(),
             grid_maps: HashMap::new(),
             grids: combo_box::State::new(keys),
             selected_grid: None,

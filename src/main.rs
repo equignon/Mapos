@@ -3,7 +3,7 @@ mod scripts;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use iced::{Application, Color, Element, Length, Settings, Point, Rectangle};
+use iced::{Application, Color, Element, Length, Settings, Point, Rectangle, Vector};
 use iced::widget::{button, canvas, container, Canvas, Container, column, row, combo_box, ComboBox};
 use iced::widget::canvas::{Image, Program};
 use iced::widget::image as iced_image;
@@ -20,6 +20,8 @@ struct Mapos {
     selected_grid: Option<String>,
     handle: Option<iced_image::Handle>,
     sites: HashMap<Site, String>,
+    img_size: (f32, f32),
+    rotation: f32,
 }
 
 //===================================== Application messages =====================================//
@@ -28,8 +30,9 @@ struct Mapos {
 enum Message {
     LoadProject,
     DeleteProject,
-    AddMap(HashMap<String, RgbaImage>),
+    AddMap(((f32,f32), HashMap<String, RgbaImage>)),
     GridSelected(String),
+    ChangeMap,
     ResizeImage,
     RotateImage,
     AddLamellaSite,
@@ -40,6 +43,17 @@ enum Message {
 struct ImageCanvas {
     handle: Option<iced_image::Handle>,
     annotated_sites: Option<HashMap<Site, String>>,
+    img_size: (f32, f32),
+    rotation: f32,
+}
+
+struct Viewport {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    scale: f32,
+    rotation: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -64,22 +78,127 @@ impl<'a> Program<Message> for ImageCanvas {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
 
         if let Some(handle) = &self.handle {
-            frame.draw_image(Rectangle {
-                x: 0.0,
-                y: 0.0,
-                width: 400.0,
-                height: 400.0,
-            }, Image {
-                handle: handle.clone(),
-                filter_method: Default::default(),
-                rotation: Radians(0.0),
-                border_radius: Default::default(),
-                opacity: 1.0,
-                snap: false,
+            let viewport = Viewport::fit(
+                bounds,
+                self.img_size,
+                20.0,
+                self.rotation,
+            );
+
+            frame.with_save(|frame| {
+                let center = Point::new(
+                    viewport.x + viewport.width / 2.0,
+                    viewport.y + viewport.height / 2.0,
+                );
+
+                frame.translate((Vector::new(center.x, center.y)));
+                frame.rotate(Radians(self.rotation));
+                frame.translate(Vector::new(-center.x, -center.y));
+
+                frame.draw_image(Rectangle {
+                    x: viewport.x,
+                    y: viewport.y,
+                    width: viewport.width,
+                    height: viewport.height,
+                }, Image {
+                     handle: handle.clone(),
+                     filter_method: Default::default(),
+                     rotation: Radians(0.0),
+                     border_radius: Default::default(),
+                     opacity: 1.0,
+                     snap: false,
+                 });
+
             });
         }
 
         vec!{frame.into_geometry()}
+    }
+}
+
+impl Viewport {
+    fn fit(
+        bounds: Rectangle,
+        img_size: (f32, f32),
+        margin: f32,
+        rotation: f32,
+    ) -> Self {
+        let avail_width = bounds.width - margin;
+        let avail_height = bounds.height - margin;
+
+        let scale = (avail_width / img_size.0).min(avail_height / img_size.1);
+
+        let width = img_size.0 * scale;
+        let height = img_size.1 * scale;
+
+        let x = (bounds.width - width) / 2.0;
+        let y = (bounds.height - height) / 2.0;
+
+        Self {
+            x,
+            y,
+            width,
+            height,
+            scale,
+            rotation,
+        }
+    }
+
+    fn center(&self) -> Point {
+        Point {
+            x: self.x + self.width / 2.0,
+            y: self.y + self.height / 2.0,
+        }
+    }
+
+    // Image coordinates -> Canvas coordinates
+    fn image_to_screen(&self, point: Point) -> Point {
+        let scaled = Vector {
+            x: point.x * self.scale,
+            y: point.y * self.scale,
+        };
+
+        let center = self.center();
+
+        let rotated = rotate_vector(
+            scaled,
+            self.rotation,
+        );
+
+        Point {
+            x: center.x + rotated.x,
+            y: center.y + rotated.y,
+        }
+    }
+
+    // Canvas coordinated -> Image coordinates
+    fn screen_to_image(&self, point: Point) -> Point {
+        let center = self.center();
+
+        let relative = Vector {
+            x: point.x - center.x,
+            y: point.y - center.y
+        };
+
+        let unrotated = rotate_vector(
+            relative,
+            -self.rotation
+        );
+
+        Point {
+            x: unrotated.x / self.scale,
+            y: unrotated.y / self.scale
+        }
+    }
+}
+
+fn rotate_vector(v: Vector, angle: f32) -> Vector {
+    let cos = angle.cos();
+    let sin = angle.sin();
+
+    Vector {
+        x: v.x * cos - v.y * sin,
+        y: v.x * sin + v.y * cos,
     }
 }
 
@@ -96,12 +215,16 @@ impl Mapos {
             selected_grid: None,
             handle: None,
             sites: HashMap::new(),
+            img_size: (0.0, 0.0),
+            rotation: 0.0,
         }
     }
 
     fn update(&mut self, message: Message) -> Task <Message> {
         match message {
             Message::LoadProject => {
+                // Load project when clicking on corresponding button
+
                 if let Some(msg) = scripts::functions::load_project() {
                     Task::done(msg)
                 } else {
@@ -109,15 +232,41 @@ impl Mapos {
                 }
             },
             Message::AddMap(grid_maps) => {
-                self.grid_maps = grid_maps;
+                // Update the state with the new grid maps and update the combobox
+
+                (self.img_size, self.grid_maps) = grid_maps;
 
                 let keys: Vec<String> = self.grid_maps.keys().cloned().collect();
 
                 self.grids = combo_box::State::new(keys);
-                //self.project_folder = path.clone();
-                //self.handle = Some(iced_image::Handle::from_path(path));
+
                 Task::none()
-            }
+            },
+            Message::GridSelected(name) => {
+                // Change selected grid if value changes
+
+                if self.selected_grid.is_some() && self.selected_grid.as_ref().unwrap() == &name {
+                    Task::none()
+                } else {
+                    self.selected_grid = Some(name);
+
+                    Task::done(Message::ChangeMap)
+                }
+            },
+            Message::ChangeMap => {
+                // Update the displayed map
+                let key = self.selected_grid.as_ref().unwrap();
+
+                let grid_map = self.grid_maps.get(key).unwrap();
+
+                self.handle = Some(iced_image::Handle::from_rgba(
+                    grid_map.width(),
+                    grid_map.height(),
+                    grid_map.clone().into_raw()
+                ));
+
+                Task::none()
+            },
             _ => Task::none(),
         }
     }
@@ -134,12 +283,16 @@ impl Mapos {
             Message::GridSelected,
         );
 
-        let toolbar = container(row![load_image, delete_image, grid_select].spacing(10)).style(|_| containers::toolbar());
+        let toolbar = container(
+            row![load_image, delete_image, grid_select].spacing(10)
+        ).style(|_| containers::toolbar());
 
         /*--------------------------------------- Canvas -----------------------------------------*/
         let canvas = Canvas::new(ImageCanvas {
             handle: self.handle.clone(),
             annotated_sites: None,
+            img_size: self.img_size.clone(),
+            rotation: self.rotation.clone(),
         })
         .width(Length::Fill)
         .height(Length::Fill);

@@ -63,9 +63,9 @@ struct AnyType {
 #[derive(Deserialize, Debug)]
 struct ScanRes {
     #[serde(rename = "height")]
-    h: i32,
+    h: u32,
     #[serde(rename = "width")]
-    w: i32,
+    w: u32,
 }
 
 #[derive(Deserialize, Debug)]
@@ -91,8 +91,8 @@ struct TilesForSerialization {
 struct TileData {
     // Get position of the tile (column and row) and if the tile was actually acquired
     acquired: bool,
-    column: i32,
-    row: i32,
+    column: u32,
+    row: u32,
 
     // Get the tag that include the filename fo the tile
     #[serde(rename = "tileImageRecordsList")]
@@ -122,10 +122,10 @@ struct LamellaSite {
 
 #[derive(Debug)]
 pub struct Tile {
-    pub col: i32,
-    pub row: i32,
-    pub height: i32,
-    pub width: i32,
+    pub col: u32,
+    pub row: u32,
+    pub height: u32,
+    pub width: u32,
     pub vertical_overlap: i32,
     pub horizontal_overlap: i32,
     pub filename: String,

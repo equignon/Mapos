@@ -8,7 +8,7 @@ use iced::widget::canvas::{Image, Program};
 use iced::widget::image as iced_image;
 use iced::Radians;
 use iced::Task;
-use image::RgbaImage;
+use image::{imageops, RgbaImage};
 use crate::styles::containers;
 
 //======================================= Application state ======================================//
@@ -31,6 +31,7 @@ enum Message {
     AddMap(((f32,f32), HashMap<String, RgbaImage>)),
     GridSelected(String),
     ChangeMap,
+    FlipMap,
 }
 
 //======================================== Canvas strucs =========================================//
@@ -260,6 +261,14 @@ impl Mapos {
 
                 Task::none()
             },
+            Message::FlipMap => {
+                let key = self.selected_grid.as_ref().unwrap();
+                let map = self.grid_maps.get_mut(key).unwrap();
+
+                imageops::flip_horizontal_in_place(map);
+
+                Task::done(Message::ChangeMap)
+            }
             _ => Task::none(),
         }
     }
@@ -275,9 +284,10 @@ impl Mapos {
             self.selected_grid.as_ref(),
             Message::GridSelected,
         );
+        let flip_map = button("Flip").on_press(Message::FlipMap);
 
         let toolbar = container(
-            row![load_image, delete_image, grid_select].spacing(10)
+            row![load_image, delete_image, grid_select, flip_map].spacing(10)
         ).style(|_| containers::toolbar());
 
         /*--------------------------------------- Canvas -----------------------------------------*/

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
-use image::{imageops, DynamicImage, GenericImage, ImageBuffer, RgbaImage};
+use image::{imageops, DynamicImage, GenericImage, GenericImageView, ImageBuffer, RgbaImage};
 use crate::core::xml_parser::Tile;
 
 pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Tile>>) -> ((f32, f32), HashMap<String, RgbaImage>) {
@@ -23,12 +23,18 @@ pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Til
         let max_col = tileset.iter().map(|t| t.col).max().unwrap();
 
         let tile_width = tileset[0].width;
-        let tile_height = tileset[0].height;
+        let tile_height = tileset[0].height + 500;
+
+        let overlap_x = (tile_width as f32 * 0.1) as u32;
+        let overlap_y = (tile_height as f32 * 0.1) as u32;
+
+        let step_x = tile_width - overlap_x;
+        let step_y = tile_height - overlap_y;
 
         map_size = (tile_width as f32, tile_height as f32);
 
-        let canvas_width = ((max_col + 1) * tile_width) / scale;
-        let canvas_height = ((max_row + 1) * tile_height) / scale;
+        let canvas_width = (tile_width + max_col * step_x) / scale;
+        let canvas_height = (tile_height + max_row * step_y) / scale;
 
         // Create an empty RgbaImage
         let mut stitched_map: RgbaImage = ImageBuffer::new(canvas_width, canvas_height);
@@ -43,13 +49,13 @@ pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Til
                 tile_img = DynamicImage::from(imageops::resize(
                     &tile_img,
                     tile.width / scale,
-                    tile.height / scale,
+                    (tile.height + 500) / scale,
                     imageops::FilterType::Nearest,
                 ));
             }
 
-            let x = (tile.col * tile.width) / scale;
-            let y = (tile.row * tile.height) / scale;
+            let x = (tile.col * step_x) / scale;
+            let y = (tile.row * step_y) / scale;
 
             stitched_map.copy_from(&tile_img, x, y).expect("Error processing tile");
         }

@@ -1,0 +1,36 @@
+use crate::functions::map_func;
+use crate::functions::xml_parser::parse_xml;
+use crate::Message;
+use rfd::FileDialog;
+use std::path::PathBuf;
+
+fn check_project_struct(folder: &PathBuf) -> Option<PathBuf> {
+    // Function that checks if required files are present. Pretty basic for now
+    // TODO: add more checks
+
+    let file = folder.join("MapsProject.xml");
+
+    if file.exists() {
+        Some(folder.join("MapsProject.xml"))
+    } else {
+        None
+    }
+}
+
+pub(crate) fn load_project() -> Option<Message> {
+    // Load Maps project folder
+    let folder = FileDialog::new()
+        .set_directory(".")
+        .pick_folder()?;
+
+    // Check if the directory contains the MapsProject.xml file
+    let xml_path = check_project_struct(&folder)?;
+
+    // XML parsing using quick-xml
+    let data_tileset = parse_xml(xml_path);
+
+    // Stitch maps
+    let grid_maps = map_func::stitch_maps(folder, data_tileset);
+
+    Some(Message::AddMap(grid_maps))
+}

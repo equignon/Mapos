@@ -1,26 +1,10 @@
-use crate::Message;
-use crate::scripts::xml_parser::{parse_xml, Tile};
-use std::fs;
 use std::collections::HashMap;
+use std::fs;
 use std::path::PathBuf;
 use image::{imageops, DynamicImage, GenericImage, ImageBuffer, RgbaImage};
-use rfd::FileDialog;
+use crate::functions::xml_parser::Tile;
 
-
-fn check_project_struct(folder: &PathBuf) -> Option<PathBuf> {
-    // Function that checks if required files are present. Pretty basic for now
-    // TODO: add more checks
-
-    let file = folder.join("MapsProject.xml");
-
-    if file.exists() {
-        Some(folder.join("MapsProject.xml"))
-    } else {
-        None
-    }
-}
-
-fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Tile>>) -> ((f32, f32), HashMap<String, RgbaImage>) {
+pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Tile>>) -> ((f32, f32), HashMap<String, RgbaImage>) {
     // Create a variable as Tile Set folder name changes over grids
     let mut grid_maps: HashMap<String, RgbaImage> = HashMap::new();
 
@@ -79,32 +63,14 @@ fn get_tileset_folder(grid_directory: &PathBuf) -> Option<PathBuf> {
     fs::read_dir(grid_directory)
         .ok()?
         .filter_map(Result::ok)
-    .find_map(|e| {
-        let name = e.file_name();
-        let name = name.to_string_lossy();
+        .find_map(|e| {
+            let name = e.file_name();
+            let name = name.to_string_lossy();
 
-        if name == "Tile Set" || (name.starts_with("Tile Set") && name.ends_with(")")) {
-            Some(e.path())
-        } else {
-            None
-        }
-    })
-}
-
-pub(crate) fn load_project() -> Option<Message> {
-    // Load Maps project folder
-    let folder = FileDialog::new()
-        .set_directory(".")
-        .pick_folder()?;
-
-    // Check if the directory contains the MapsProject.xml file
-    let xml_path = check_project_struct(&folder)?;
-
-    // XML parsing using quick-xml
-    let data_tileset = parse_xml(xml_path);
-
-    // Stitch maps
-    let grid_maps = stitch_maps(folder, data_tileset);
-
-    Some(Message::AddMap(grid_maps))
+            if name == "Tile Set" || (name.starts_with("Tile Set") && name.ends_with(")")) {
+                Some(e.path())
+            } else {
+                None
+            }
+        })
 }

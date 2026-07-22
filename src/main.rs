@@ -1,5 +1,5 @@
 mod styles;
-mod scripts;
+mod functions;
 
 use std::collections::HashMap;
 use iced::{Element, Length, Point, Rectangle, Vector};
@@ -219,7 +219,7 @@ impl Mapos {
             Message::LoadProject => {
                 // Load project when clicking on corresponding button
 
-                if let Some(msg) = scripts::functions::load_project() {
+                if let Some(msg) = functions::project::load_project() {
                     Task::done(msg)
                 } else {
                     Task::none()

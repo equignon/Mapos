@@ -1,5 +1,5 @@
-use crate::functions::map_func;
-use crate::functions::xml_parser::parse_xml;
+use crate::core::map_func;
+use crate::core::xml_parser::parse_project;
 use crate::Message;
 use rfd::FileDialog;
 use std::path::PathBuf;
@@ -27,10 +27,10 @@ pub(crate) fn load_project() -> Option<Message> {
     let xml_path = check_project_struct(&folder)?;
 
     // XML parsing using quick-xml
-    let data_tileset = parse_xml(xml_path);
+    let maps_project = parse_project(xml_path);
 
     // Stitch maps
-    let grid_maps = map_func::stitch_maps(folder, data_tileset);
+    let grid_maps = map_func::stitch_maps(folder, maps_project.tileset);
 
     Some(Message::AddMap(grid_maps))
 }

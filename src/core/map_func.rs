@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use image::{imageops, DynamicImage, GenericImage, ImageBuffer, RgbaImage};
-use crate::functions::xml_parser::Tile;
+use crate::core::xml_parser::Tile;
 
 pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Tile>>) -> ((f32, f32), HashMap<String, RgbaImage>) {
     // Create a variable as Tile Set folder name changes over grids
@@ -10,7 +10,7 @@ pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Til
 
     let mut map_size: (f32, f32) = (0.0, 0.0);
 
-    let scale = 1;
+    let scale = 5;
 
     for (grid, tileset) in data_tileset.iter() {
         // Create path to the actual tiles
@@ -60,6 +60,8 @@ pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Til
 }
 
 fn get_tileset_folder(grid_directory: &PathBuf) -> Option<PathBuf> {
+    // Build the correct tileset folder
+
     fs::read_dir(grid_directory)
         .ok()?
         .filter_map(Result::ok)
@@ -67,6 +69,7 @@ fn get_tileset_folder(grid_directory: &PathBuf) -> Option<PathBuf> {
             let name = e.file_name();
             let name = name.to_string_lossy();
 
+            // Handle the names being either "Tile Set" or "Tile Set ([0-9])"
             if name == "Tile Set" || (name.starts_with("Tile Set") && name.ends_with(")")) {
                 Some(e.path())
             } else {

@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use quick_xml::de::from_str;
 
+//=================================== MapsProject.xml parsing ====================================//
+
 #[derive(Deserialize, Debug)]
 struct PerseusProject {
     // Get the LayerGroups from PerseusProject
@@ -54,9 +56,13 @@ struct AnyType {
     overlap_horizontal: Option<HOverlap>,
 
     #[serde(rename = "overlapVertical")]
-    overlap_vertical: Option<VOverlap>
+    overlap_vertical: Option<VOverlap>,
 
-    // TODO add for AnnotationLayer
+    #[serde(rename = "RealDisplayName")]
+    name: Option<String>,
+
+    #[serde(rename = "metaDataLocation")]
+    metadata: String,
 }
 
 #[derive(Deserialize, Debug)]
@@ -110,10 +116,52 @@ struct TileImageRecord {
     filename: String,
 }
 
+//====================================== Cryo.data parsing =======================================//
+
+#[derive(Deserialize, Debug)]
+struct SiteParameters {
+    #[serde(rename = "lamellaMechanicalPosition")]
+    lamella_position: LamellaPosition,
+
+    #[serde(rename = "lamellaStatus")]
+    lamella_status: LamellaStatus,
+}
+
+#[derive(Deserialize, Debug)]
+struct LamellaPosition {
+    #[serde(rename = "X")]
+    x: Position,
+
+    #[serde(rename = "Y")]
+    y: Position,
+
+    #[serde(rename = "AT")]
+    angle: Angle
+}
+
+#[derive(Deserialize, Debug)]
+struct Position {
+    #[serde(rename = "_x003C_Meters_x003E_k__BackingField")]
+    distance: f32
+}
+
+#[derive(Deserialize, Debug)]
+struct Angle {
+    #[serde(rename = "_x003C_Radians_x003E_k__BackingField")]
+    angle_value: f32
+}
+
+//=========================================== Structs ============================================//
+pub(crate) struct MapsProject {
+    pub tileset: HashMap<String, Vec<Tile>>,
+    pub lamellae: HashMap<String, Vec<LamellaSite>>,
+}
+
+#[derive(Debug)]
 struct LamellaSite {
-    x: i32,
-    y: i32,
-    angle: i32,
+    x: f32,
+    y: f32,
+    angle: f32,
     name: String,
     annotation: Option<String>,
     status: LamellaStatus
@@ -130,9 +178,13 @@ pub struct Tile {
     pub filename: String,
 }
 
+//============================================= Enum =============================================//
+
+#[derive(Debug, Deserialize)]
 enum LamellaStatus {
     Success,
     Failed,
+    InProgress,
 }
 
 #[derive(Debug, Deserialize)]
@@ -142,21 +194,25 @@ enum LayerType {
     AnnotationLayer,
 }
 
-pub fn parse_xml(path: PathBuf) -> HashMap<String, Vec<Tile>> {
-    // Read XML as String
-    let xml = std::fs::read_to_string(path).unwrap();
+//=========================================== Functions ==========================================//
 
-    // Parse XML using serde
-    let tiles: PerseusProject = from_str(&xml).expect("REASON");
+fn parse_maps(path: &PathBuf) -> (HashMap<String, Vec<(String, String)>>, HashMap<String, Vec<Tile>>) {
+    // Parse MapsProject.xml
 
+    // Create variables for value storage
     let mut data_tileset: HashMap<String, Vec<Tile>> = HashMap::new();
-    let mut data_lamellae: HashMap<String, Vec<LamellaSite>> = HashMap::new();
+    let mut metadata_lamellae: HashMap<String, Vec<(String, String)>> = HashMap::new();
+
+    // Read XML as String and parse using quick-xml and serde
+    let xml = std::fs::read_to_string(path).unwrap();
+    let tiles: PerseusProject = from_str(&xml).expect("REASON");
 
     // Retrieve data from XML
     for grid in tiles.layer_groups.grid_layers {
         // Store current grid name
         let grid_name = String::from(grid.name.as_ref().unwrap());
         let mut tiles = Vec::new();
+        let mut lamellae = Vec::new();
 
         // Enter the anyType tags
         for layer in grid.layers.layers {
@@ -195,12 +251,73 @@ pub fn parse_xml(path: PathBuf) -> HashMap<String, Vec<Tile>> {
                     }
                 },
                 LayerType::AnnotationLayer => {
-                    //TODO
+
+                    // Get only the metadata name
+                    let metadata = layer.metadata
+                        .split("\\")
+                        .collect::<Vec<_>>()[1]
+                        .to_string();
+
+                    lamellae.push((layer.name.unwrap(), metadata));
                 },
                 _ => {continue;}
             }
         }
         data_tileset.insert(grid_name.clone(), tiles);
+        metadata_lamellae.insert(grid_name.clone(), lamellae);
+
     }
-    data_tileset
+    (metadata_lamellae, data_tileset)
+}
+
+fn parse_lamella_metadata(path: &PathBuf, metadata_lamellae: HashMap<String, Vec<(String, String)>>) -> HashMap<String, Vec<LamellaSite>> {
+    // Parse Cryo.data for each lamella
+
+    let mut data_lamellae: HashMap<String, Vec<LamellaSite>> = HashMap::new();
+
+    for grid in metadata_lamellae.keys() {
+        let mut lamella_sites: Vec<LamellaSite> = Vec::new();
+
+        for lamella in metadata_lamellae.get(grid).unwrap() {
+            // Destruct tuple
+            let (lamella_name, metadata) = lamella;
+
+            // Create path to Cryo.data
+            let path = path.parent().unwrap().join("MetaData").join(metadata).join("Cryo.data");
+
+            // Parse each Cryo.data file
+            let xml = std::fs::read_to_string(path).unwrap();
+            let lamella: SiteParameters = from_str(&xml).expect("REASON");
+
+            // Get values to create LamellaSite struct
+            let status = lamella.lamella_status;
+            let x = lamella.lamella_position.x.distance;
+            let y = lamella.lamella_position.y.distance;
+            let angle = lamella.lamella_position.angle.angle_value * 100.0;
+
+            lamella_sites.push(LamellaSite {
+                x,
+                y,
+                angle,
+                name: lamella_name.to_string(),
+                annotation: None,
+                status,
+            })
+        }
+
+        data_lamellae.insert(grid.to_string(), lamella_sites);
+    }
+    data_lamellae
+}
+
+pub fn parse_project(path: PathBuf) -> MapsProject {
+
+    let (metadata_lamellae, data_tileset) = parse_maps(&path);
+
+    let data_lamellae = parse_lamella_metadata(&path, metadata_lamellae);
+
+    MapsProject {
+        tileset: data_tileset,
+        lamellae: data_lamellae,
+    }
 }

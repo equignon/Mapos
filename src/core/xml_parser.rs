@@ -142,13 +142,13 @@ struct LamellaPosition {
 #[derive(Deserialize, Debug)]
 struct Position {
     #[serde(rename = "_x003C_Meters_x003E_k__BackingField")]
-    distance: f32
+    distance: Option<f32>
 }
 
 #[derive(Deserialize, Debug)]
 struct Angle {
     #[serde(rename = "_x003C_Radians_x003E_k__BackingField")]
-    angle_value: f32
+    angle_value: Option<f32>
 }
 
 //=========================================== Structs ============================================//
@@ -291,9 +291,9 @@ fn parse_lamella_metadata(path: &PathBuf, metadata_lamellae: HashMap<String, Vec
 
             // Get values to create LamellaSite struct
             let status = lamella.lamella_status;
-            let x = lamella.lamella_position.x.distance;
-            let y = lamella.lamella_position.y.distance;
-            let angle = lamella.lamella_position.angle.angle_value * 100.0;
+            let x = lamella.lamella_position.x.distance.unwrap_or(0.0);
+            let y = lamella.lamella_position.y.distance.unwrap_or(0.0);
+            let angle = lamella.lamella_position.angle.angle_value.unwrap_or(0.0) * 100.0;
 
             lamella_sites.push(LamellaSite {
                 x,

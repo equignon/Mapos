@@ -5,12 +5,13 @@ mod parser;
 
 use std::collections::HashMap;
 use iced::{Color, Element, Length, Point, Rectangle, Size, Vector};
-use iced::widget::{button, canvas, container, Canvas, column, row, combo_box, ComboBox};
+use iced::Background::Color as OtherColor;
+use iced::widget::{button, canvas, container, Canvas, column, row, combo_box, ComboBox, stack};
 use iced::widget::canvas::{Image, Path, Program};
 use iced::widget::image as iced_image;
 use iced::Radians;
 use iced::Task;
-use image::{imageops, RgbaImage};
+use image::{imageops, RgbaImage, ImageFormat};
 use crate::styles::containers;
 
 //======================================= Application state ======================================//
@@ -42,6 +43,12 @@ struct ImageCanvas {
     annotated_sites: Option<HashMap<Site, String>>,
     img_size: (f32, f32),
     rotation: f32,
+}
+
+struct OverlayCanvas {
+    img_size: (f32, f32),
+    rotation: f32,
+    point: Point,
 }
 
 struct Viewport {
@@ -105,11 +112,40 @@ impl<'a> Program<Message> for ImageCanvas {
                      opacity: 1.0,
                      snap: false,
                  });
-
             });
         }
-
         vec!{frame.into_geometry()}
+    }
+}
+
+impl Program<Message> for OverlayCanvas {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &iced::Renderer,
+        _theme: &iced::Theme,
+        bounds: Rectangle,
+        _cursor: iced::mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+        let viewport = Viewport::fit(
+            bounds,
+            self.img_size,
+            20.0,
+            self.rotation,
+        );
+
+        let p = viewport.image_to_screen(self.point);
+
+        frame.fill(
+            &Path::circle(p, 6.0),
+            Color::from_rgba(1.0, 0.0, 0.0, 1.0),
+        );
+
+        vec![frame.into_geometry()]
     }
 }
 
@@ -293,14 +329,24 @@ impl Mapos {
         ).style(|_| containers::toolbar());
 
         /*--------------------------------------- Canvas -----------------------------------------*/
-        let canvas = Canvas::new(ImageCanvas {
+        let image = Canvas::new(ImageCanvas {
             handle: self.handle.clone(),
             annotated_sites: None,
-            img_size: self.img_size.clone(),
-            rotation: self.rotation.clone(),
-        })
-        .width(Length::Fill)
-        .height(Length::Fill);
+            img_size: self.img_size,
+            rotation: self.rotation,
+        }).width(Length::Fill).height(Length::Fill);
+
+        let canvas = if self.handle.is_some() {
+            let overlay = Canvas::new(OverlayCanvas {
+                img_size: self.img_size,
+                rotation: self.rotation,
+                point: Point::new(-104.3, -124.24),
+            }).width(Length::Fill).height(Length::Fill);
+
+            stack![image, overlay]
+        } else {
+            stack![image]
+        };
 
         let canvas_container = container(canvas)
             .width(Length::Fill)

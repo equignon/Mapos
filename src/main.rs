@@ -4,9 +4,9 @@ mod maps;
 mod parser;
 
 use std::collections::HashMap;
-use iced::{Element, Length, Point, Rectangle, Vector};
+use iced::{Color, Element, Length, Point, Rectangle, Size, Vector};
 use iced::widget::{button, canvas, container, Canvas, column, row, combo_box, ComboBox};
-use iced::widget::canvas::{Image, Program};
+use iced::widget::canvas::{Image, Path, Program};
 use iced::widget::image as iced_image;
 use iced::Radians;
 use iced::Task;
@@ -36,7 +36,7 @@ enum Message {
     FlipMap,
 }
 
-//======================================== Canvas strucs =========================================//
+//======================================== Canvas structs =========================================//
 struct ImageCanvas {
     handle: Option<iced_image::Handle>,
     annotated_sites: Option<HashMap<Site, String>>,

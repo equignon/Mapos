@@ -8,7 +8,7 @@ pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Til
     // Create a variable as Tile Set folder name changes over grids
     let mut grid_maps: HashMap<String, RgbaImage> = HashMap::new();
 
-    let map_size: (f32, f32) = (4048.0, 4048.0);
+    let map_size: (f32, f32) = (2048.0, 2048.0);
 
     let scale = 1;
 
@@ -45,14 +45,15 @@ pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Til
         // Stitch images
 
         // TODO make it rely on actual data
-        let mut stitched_map: RgbaImage = ImageBuffer::new(4048, 4048);
+
+        let mut stitched_map: RgbaImage = ImageBuffer::new(2048, 2048);
 
         for img in images.iter() {
 
             let tile_img = image::open(img.2.clone()).unwrap();
 
-            let x = (img.0 + 1) * 1024;
-            let y = (img.1 + 1) * 1024;
+            let x = img.0 * 1024;
+            let y = img.1 * 1024;
 
             stitched_map.copy_from(&tile_img, x, y).expect("Error processing tile");
         }

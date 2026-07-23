@@ -1,5 +1,7 @@
 mod styles;
 mod core;
+mod maps;
+mod parser;
 
 use std::collections::HashMap;
 use iced::{Element, Length, Point, Rectangle, Vector};

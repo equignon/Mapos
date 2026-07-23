@@ -1,69 +1,75 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
-use image::{imageops, DynamicImage, GenericImage, GenericImageView, ImageBuffer, RgbaImage};
+use image::{imageops, GenericImage, ImageBuffer, RgbaImage};
 use crate::core::xml_parser::Tile;
 
 pub(crate) fn stitch_maps(folder: PathBuf, data_tileset: HashMap<String, Vec<Tile>>) -> ((f32, f32), HashMap<String, RgbaImage>) {
     // Create a variable as Tile Set folder name changes over grids
     let mut grid_maps: HashMap<String, RgbaImage> = HashMap::new();
 
-    let mut map_size: (f32, f32) = (0.0, 0.0);
+    let map_size: (f32, f32) = (4048.0, 4048.0);
 
-    let scale = 5;
+    let scale = 1;
 
     for (grid, tileset) in data_tileset.iter() {
+        let mut images: Vec<(u32, u32, PathBuf)> = Vec::new();
+
         // Create path to the actual tiles
         let grid_directory = folder.join("LayersData").join(grid);
-
         let tileset_path = get_tileset_folder(&grid_directory).unwrap();
+        let tileset_path = tileset_path.join("T000-Z000-CH0").join("data").join("l_1");
 
-        // Determine the stitched map size
-        let max_row = tileset.iter().map(|t| t.row).max().unwrap();
-        let max_col = tileset.iter().map(|t| t.col).max().unwrap();
+        // Build the list of paths and positions of the tiles
+        for entry in tileset_path.read_dir().unwrap() {
+            let mut row = 0;
+            for file in entry.unwrap().path().read_dir().unwrap() {
+                let col = file
+                    .as_ref()
+                    .unwrap()
+                    .path()
+                    .components()
+                    .filter_map(|c| c.as_os_str().to_str())
+                    .find_map(|p| p.strip_prefix("c_"))
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .unwrap();
 
-        let tile_width = tileset[0].width;
-        let tile_height = tileset[0].height + 500;
+                let tile = (col, row, file.unwrap().path());
 
-        let overlap_x = (tile_width as f32 * 0.1) as u32;
-        let overlap_y = (tile_height as f32 * 0.1) as u32;
+                images.push(tile);
 
-        let step_x = tile_width - overlap_x;
-        let step_y = tile_height - overlap_y;
-
-        map_size = (tile_width as f32, tile_height as f32);
-
-        let canvas_width = (tile_width + max_col * step_x) / scale;
-        let canvas_height = (tile_height + max_row * step_y) / scale;
-
-        // Create an empty RgbaImage
-        let mut stitched_map: RgbaImage = ImageBuffer::new(canvas_width, canvas_height);
-
-        // For each tile: load the .tif, determine its position inside the stitched image and add it
-        for tile in tileset.iter() {
-            let img_path = &tileset_path.join(tile.filename.clone());
-
-            let mut tile_img = image::open(img_path).unwrap();
-
-            if scale != 1 {
-                tile_img = DynamicImage::from(imageops::resize(
-                    &tile_img,
-                    tile.width / scale,
-                    (tile.height + 500) / scale,
-                    imageops::FilterType::Nearest,
-                ));
+                row += 1;
             }
+        }
 
-            let x = (tile.col * step_x) / scale;
-            let y = (tile.row * step_y) / scale;
+        // Stitch images
+
+        // TODO make it rely on actual data
+        let mut stitched_map: RgbaImage = ImageBuffer::new(4048, 4048);
+
+        for img in images.iter() {
+
+            let tile_img = image::open(img.2.clone()).unwrap();
+
+            let x = (img.0 + 1) * 1024;
+            let y = (img.1 + 1) * 1024;
 
             stitched_map.copy_from(&tile_img, x, y).expect("Error processing tile");
+        }
+
+        if scale != 1 {
+            imageops::resize(
+                &stitched_map,
+                stitched_map.width() / scale,
+                stitched_map.height() / scale,
+                imageops::FilterType::Triangle);
         }
 
         grid_maps.insert(grid.to_string(), stitched_map);
     }
     (map_size, grid_maps)
 }
+
 
 fn get_tileset_folder(grid_directory: &PathBuf) -> Option<PathBuf> {
     // Build the correct tileset folder
@@ -75,8 +81,7 @@ fn get_tileset_folder(grid_directory: &PathBuf) -> Option<PathBuf> {
             let name = e.file_name();
             let name = name.to_string_lossy();
 
-            // Handle the names being either "Tile Set" or "Tile Set ([0-9])"
-            if name == "Tile Set" || (name.starts_with("Tile Set") && name.ends_with(")")) {
+            if name.starts_with("Tile Set") && name.ends_with("(stitched)") {
                 Some(e.path())
             } else {
                 None

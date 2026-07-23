@@ -3,6 +3,7 @@ use crate::core::xml_parser::parse_project;
 use crate::Message;
 use rfd::FileDialog;
 use std::path::PathBuf;
+use crate::core::map_func::{stitch_maps};
 
 fn check_project_struct(folder: &PathBuf) -> Option<PathBuf> {
     // Function that checks if required files are present. Pretty basic for now
@@ -30,7 +31,7 @@ pub(crate) fn load_project() -> Option<Message> {
     let maps_project = parse_project(xml_path);
 
     // Stitch maps
-    let grid_maps = map_func::stitch_maps(folder, maps_project.tileset);
+    let grid_maps = stitch_maps(folder, maps_project.tileset);
 
     Some(Message::AddMap(grid_maps))
 }

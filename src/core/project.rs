@@ -30,7 +30,7 @@ pub(crate) fn load_project() -> Option<Message> {
     // XML parsing using quick-xml
     let maps_project = parse_project(xml_path);
 
-    // Stitch maps
+    // Stitch project
     let grid_maps = stitch_maps(folder, maps_project.tileset);
 
     Some(Message::AddMap(grid_maps))

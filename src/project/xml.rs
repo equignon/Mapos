@@ -1,3 +1,5 @@
+use std::fs;
+use std::io::{Error, ErrorKind};
 use std::path::PathBuf;
 use serde::Deserialize;
 use quick_xml::de::from_str;
@@ -9,6 +11,9 @@ struct PerseusProject {
     // Get the LayerGroups from PerseusProject. It contains all the layers from Maps.
     #[serde(rename = "LayerGroups")]
     layer_groups: LayerGroups,
+
+    #[serde(rename = "displayName")]
+    project_name: String,
 }
 
 #[derive(Deserialize, Debug)]
@@ -46,14 +51,20 @@ struct Layer {
     #[serde(rename = "StagePosition")]
     stage_position: Option<StagePosition>,
 
-    #[serde(rename = "@Value")]
-    pixel_size: Option<f32>,
+    #[serde(rename = "pixelSize")]
+    pixel_size: Option<PixelSize>,
 
     #[serde(rename = "RealDisplayName")]
     lamella_name: Option<String>,
 
-    #[serde(rename = "metaDataLocation")]
-    lamella_metadata: Option<String>,
+    #[serde(rename = "Guid")]
+    lamella_metadata: String,
+}
+
+#[derive(Deserialize, Debug)]
+struct PixelSize {
+    #[serde(rename = "@Value")]
+    value: f32,
 }
 
 #[derive(Deserialize, Debug)]
@@ -74,29 +85,82 @@ enum LayerType {
 
 //=================================== Lamella metadata parsing ===================================//
 
+#[derive(Deserialize, Debug)]
+struct SiteParameters {
+    #[serde(rename = "lamellaMechanicalPosition")]
+    lamella_position: LamellaAngle,
+
+    #[serde(rename = "lamellaStatus")]
+    lamella_status: LamellaStatus,
+}
+
+#[derive(Deserialize, Debug)]
+struct LamellaAngle {
+    #[serde(rename = "AT")]
+    angle: Radians
+}
+
+#[derive(Deserialize, Debug)]
+struct Radians {
+    #[serde(rename = "_x003C_Radians_x003E_k__BackingField")]
+    value: Option<f32>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub enum LamellaStatus {
+    Success,
+    Failed,
+    InProgress,
+
+    // In case another value is present
+    #[serde(other)]
+    Unknown,
+}
+
+//======================================= Pyramid parsing ========================================//
+
+#[derive(Deserialize, Debug)]
+struct ImageSet {
+    #[serde(rename = "imageset")]
+    image_set: ImageParameters,
+}
+
+#[derive(Deserialize, Debug)]
+struct ImageParameters {
+    #[serde(rename = "@width")]
+    width: f32,
+
+    #[serde(rename = "@height")]
+    height: f32,
+}
 
 //======================================== Return struct =========================================//
 
 pub struct XmlData {
-    grids_data: Vec<GridXML>
+    pub project_name: String,
+    pub real_size: (f32, f32),
+    pub grids_data: Vec<GridXML>,
+    pub root_path: PathBuf,
 }
 
-struct GridXML {
-    grid_name: String,
-    grid_position: Position,
-    pixel_size: f32,
-    lamellae: Vec<LamellaXML>,
+pub struct GridXML {
+    pub grid_name: String,
+    pub grid_position: Position,
+    pub pixel_size: f32,
+    pub lamellae: Vec<LamellaXML>,
+    pub real_size: (f32, f32),
 }
 
-struct LamellaXML {
-    lamella_name: String,
-    lamella_position: Position,
-    angle: f32,
+pub struct LamellaXML {
+    pub lamella_name: String,
+    pub lamella_position: Position,
+    pub angle: f32,
+    pub lamella_status: LamellaStatus,
 }
 
-struct Position {
-    x: f32,
-    y: f32,
+pub struct Position {
+    pub x: f32,
+    pub y: f32,
 }
 
 //========================================== Functions ===========================================//
@@ -106,12 +170,17 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
     let maps_path = path.join("MapsProject.xml");
 
     let mut xml_data = XmlData {
+        project_name: "".parse()?,
+        real_size: (0.0, 0.0),
         grids_data: Vec::new(),
+        root_path: path.clone(),
     };
 
     // Read XML and parse it
     let xml = std::fs::read_to_string(maps_path)?;
     let parsed: PerseusProject = from_str(&xml)?;
+
+    xml_data.project_name = parsed.project_name;
 
     // Extract data
     for grid in parsed.layer_groups.grid_group {
@@ -120,26 +189,34 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
         let mut grid_position = Position {x: 0.0, y: 0.0 };
         let mut lamellae: Vec<LamellaXML> = Vec::new();
 
+        // Parse TileLayer (for stitched map) and AnnotationLayer (for lamellae metadata files)
         for layer in grid.layers.anytype {
             match layer.kind {
                 LayerType::TileLayer => { (pixel_size, grid_position) = parse_tile_layer(layer)? },
                 LayerType::AnnotationLayer => {
-                    let lamella = parse_annotation_layer(layer)?;
+                    let position = Position {
+                        x: layer.stage_position.as_ref().unwrap().x,
+                        y: layer.stage_position.as_ref().unwrap().y,
+                    };
+
+                    let lamella = parse_annotation_layer(&path, layer, position)?;
                     lamellae.push(lamella)
                 },
                 LayerType::ImagePyramidLayer => { continue }
             }
         }
 
+        // Parse pyramid.xml to get the real image size
+        let real_size = parse_pyramid(&path, &grid_name)?;
+
         xml_data.grids_data.push(GridXML {
             grid_name,
             grid_position,
             pixel_size,
             lamellae,
+            real_size,
         });
     }
-
-
     Ok(xml_data)
 }
 
@@ -147,30 +224,69 @@ fn parse_tile_layer(layer: Layer) -> Result<(f32, Position), Box<dyn std::error:
     let x = layer.stage_position.as_ref().unwrap().x;
     let y = layer.stage_position.as_ref().unwrap().y;
 
-    let pixel_size = layer.pixel_size.unwrap();
+    let pixel_size = layer.pixel_size.unwrap().value;
 
     let pos = Position { x, y };
 
     Ok((pixel_size, pos))
 }
 
-fn parse_annotation_layer(layer: Layer) -> Result<LamellaXML, Box<dyn std::error::Error>>  {
+fn parse_annotation_layer(root: &PathBuf, layer: Layer, position: Position) -> Result<LamellaXML, Box<dyn std::error::Error>>  {
     let lamella_name = layer.lamella_name.unwrap();
-    
+
     let x = layer.stage_position.as_ref().unwrap().x;
     let y = layer.stage_position.as_ref().unwrap().y;
     let lamella_position = Position { x, y };
-    
-    let lamella_metadata = layer.lamella_metadata.unwrap();
-    
-    
-    let angle = 0.0;
-    
+
+    let metadata_path = root.join("MetaData").join(layer.lamella_metadata).join("Cryo.data");
+
+    let xml = fs::read_to_string(metadata_path)?;
+    let parsed: SiteParameters = from_str(&xml)?;
+
+    let angle = parsed.lamella_position.angle.value.unwrap_or(0.0);
+
+    let lamella_status = parsed.lamella_status;
+
     let lamella = LamellaXML {
         lamella_name,
-        lamella_position,
+        lamella_position: position,
         angle,
+        lamella_status,
     };
     
     Ok(lamella)
+}
+
+fn parse_pyramid(root: &PathBuf, grid: &String) -> Result<(f32, f32), Box<dyn std::error::Error>> {
+    // Get path to pyramid.xml
+
+    let path = get_tileset_path(root, grid)?.join("T000-Z000-CH0").join("data").join("pyramid.xml");
+
+    let xml = fs::read_to_string(path)?;
+
+    // Parse file to get the original dimensions of the image
+
+    let parsed: ImageSet = from_str(&xml)?;
+
+    Ok((parsed.image_set.width, parsed.image_set.height))
+}
+
+pub fn get_tileset_path(root: &PathBuf, grid: &String) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    // Getting the path can be a bit tricky as it will be named either 'Tile Set (stitched)' or
+    // 'Tile Set ([0-9]) (stitched)'
+
+    let layers_path = root.join("LayersData").join(grid);
+
+    fs::read_dir(layers_path)?.filter_map(Result::ok).find_map(|d| {
+        let folder = d.file_name();
+        let folder = folder.to_string_lossy();
+
+        if folder.starts_with("Tile Set") && folder.ends_with("(stitched)") {
+            Some(d.path())
+        } else {
+            None
+        }
+    }).ok_or_else(|| {
+        Error::new(ErrorKind::NotFound, "Could not find tileset path").into()
+    })
 }

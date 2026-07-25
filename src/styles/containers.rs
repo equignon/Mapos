@@ -10,7 +10,7 @@ pub fn toolbar() -> container::Style {
 
 pub fn canvas() -> container::Style {
     container::Style {
-        background: Some(Background::Color(Color::from_rgb8(30, 30, 30))),
+        background: Some(Background::Color(Color::from_rgb8(0, 0, 0))),
         border: Border {
             radius: 6.0.into(),
             width: 1.0,

@@ -1,7 +1,7 @@
-//===================================== Application messages =====================================//
-
 use std::collections::HashMap;
 use image::RgbaImage;
+
+//===================================== Application messages =====================================//
 
 #[derive(Clone)]
 pub(crate) enum Message {

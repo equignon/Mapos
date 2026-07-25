@@ -2,37 +2,33 @@ use iced::Task;
 use iced::widget::combo_box;
 use image::imageops;
 use iced::widget::image as iced_image;
-use crate::core::project as legacy_project;
 use crate::MaposApp;
 use crate::messages::Message;
 use crate::project::MapsData;
 
 impl MaposApp {
-    pub(crate) fn update(&mut self, message: Message) -> Task <Message> {
+    pub fn update(&mut self, message: Message) -> Task <Message> {
         match message {
             Message::LoadProject => {
                 // Load project when clicking on corresponding button
 
-                MapsData::load_project().expect("Error");
+                // Get data from XML files
+                let xml_data = MapsData::load_project().expect("Error during project loading");
 
-                std::process::exit(1);
+                // Generate maps
                 
-                if let Some(msg) = legacy_project::load_project() {
-                    Task::done(msg)
+                if xml_data.is_some() {
+                    self.app_maps.add_project(xml_data.unwrap()).expect("Error during project creation");
+
+                    // Update the app state
+
+                    let keys: Vec<String> = self.app_maps.maps.keys().cloned().collect();
+                    self.grids = combo_box::State::new(keys);
+
+                    Task::none()
                 } else {
                     Task::none()
                 }
-            },
-            Message::AddMap(grid_maps) => {
-                // Update the state with the new grid project and update the combobox
-
-                (self.img_size, self.grid_maps) = grid_maps;
-
-                let keys: Vec<String> = self.grid_maps.keys().cloned().collect();
-
-                self.grids = combo_box::State::new(keys);
-
-                Task::none()
             },
             Message::GridSelected(name) => {
                 // Change selected grid if value changes
@@ -49,21 +45,23 @@ impl MaposApp {
                 // Update the displayed map
                 let key = self.selected_grid.as_ref().unwrap();
 
-                let grid_map = self.grid_maps.get(key).unwrap();
+                let grid = self.app_maps.maps.get(key).unwrap();
+
+                self.img_size = (grid.map_size.0, grid.map_size.1);
 
                 self.handle = Some(iced_image::Handle::from_rgba(
-                    grid_map.width(),
-                    grid_map.height(),
-                    grid_map.clone().into_raw()
+                    grid.map_size.0 as u32,
+                    grid.map_size.1 as u32,
+                    grid.stitched_map.clone().into_raw()
                 ));
-
+                
                 Task::none()
             },
             Message::FlipMap => {
                 let key = self.selected_grid.as_ref().unwrap();
-                let map = self.grid_maps.get_mut(key).unwrap();
+                let map = self.app_maps.maps.get_mut(key).unwrap();
 
-                imageops::flip_horizontal_in_place(map);
+                imageops::flip_horizontal_in_place(&mut map.stitched_map);
 
                 Task::done(Message::ChangeMap)
             }

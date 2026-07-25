@@ -2,21 +2,21 @@ use std::collections::HashMap;
 use iced::{Color, Point, Radians, Rectangle, Vector};
 use iced::advanced::image::{Handle, Image};
 use iced::widget::canvas;
-use iced::widget::canvas::{Path, Program};
+use iced::widget::canvas::{Path, Program, Text};
 use crate::Message;
+use crate::project::maps::{GridData, LamellaSite};
 
-//======================================== Canvas structs =========================================//
-pub(crate) struct ImageCanvas {
-    pub(crate) handle: Option<Handle>,
-    pub(crate) annotated_sites: Option<HashMap<Site, String>>,
-    pub(crate) img_size: (f32, f32),
-    pub(crate) rotation: f32,
+//======================================== Canvas structs ========================================//
+pub(crate) struct ImageCanvas<'a> {
+    handle: Option<&'a Handle>,
+    image_size: (f32, f32),
+    rotation: f32,
 }
 
-pub(crate) struct OverlayCanvas {
-    pub(crate) img_size: (f32, f32),
-    pub(crate) rotation: f32,
-    pub(crate) point: Point,
+pub(crate) struct OverlayCanvas<'a> {
+    lamellae: Option<&'a Vec<LamellaSite>>,
+    image_size: (f32, f32),
+    rotation: f32,
 }
 
 struct Viewport {
@@ -34,9 +34,39 @@ pub struct Site {
     y: i32,
 }
 
+//========================================= Constructors =========================================//
+
+impl<'a> ImageCanvas<'a> {
+    pub(crate) fn new(
+        handle: Option<&'a Handle>,
+        image_size: (f32, f32),
+        rotation: f32,
+    ) -> Self {
+        Self {
+            handle,
+            image_size,
+            rotation,
+        }
+    }
+}
+
+impl<'a> OverlayCanvas<'a> {
+    pub(crate) fn new(
+        lamellae: Option<&'a Vec<LamellaSite>>,
+        image_size: (f32, f32),
+        rotation: f32,
+    ) -> Self {
+        Self {
+            lamellae,
+            image_size,
+            rotation,
+        }
+    }
+}
+
 //======================================== Canvas program ========================================//
 
-impl<'a> Program<Message> for ImageCanvas {
+impl<'a> Program<Message> for ImageCanvas<'a> {
     type State = ();
 
     fn draw(
@@ -49,10 +79,10 @@ impl<'a> Program<Message> for ImageCanvas {
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-        if let Some(handle) = &self.handle {
+        if let Some(handle) = self.handle {
             let viewport = Viewport::fit(
                 bounds,
-                self.img_size,
+                self.image_size,
                 20.0,
                 self.rotation,
             );
@@ -67,26 +97,22 @@ impl<'a> Program<Message> for ImageCanvas {
                 frame.rotate(Radians(self.rotation));
                 frame.translate(Vector::new(-center.x, -center.y));
 
-                frame.draw_image(Rectangle {
-                    x: viewport.x,
-                    y: viewport.y,
-                    width: viewport.width,
-                    height: viewport.height,
-                }, Image {
-                    handle: handle.clone(),
-                    filter_method: Default::default(),
-                    rotation: Radians(0.0),
-                    border_radius: Default::default(),
-                    opacity: 1.0,
-                    snap: false,
-                });
+                frame.draw_image(
+                    Rectangle {
+                        x: viewport.x,
+                        y: viewport.y,
+                        width: viewport.width,
+                        height: viewport.height,
+                    },
+                    handle,
+                );
             });
         }
         vec!{frame.into_geometry()}
     }
 }
 
-impl Program<Message> for OverlayCanvas {
+impl<'a> Program<Message> for OverlayCanvas<'a> {
     type State = ();
 
     fn draw(
@@ -101,17 +127,34 @@ impl Program<Message> for OverlayCanvas {
 
         let viewport = Viewport::fit(
             bounds,
-            self.img_size,
+            self.image_size,
             20.0,
             self.rotation,
         );
 
-        let p = viewport.image_to_screen(self.point);
+        if self.lamellae.is_some() {
+            for lamella in self.lamellae.unwrap() {
+                let pos = Point::new(
+                    lamella.position.x,
+                    -lamella.position.y,
+                );
 
-        frame.fill(
-            &Path::circle(p, 6.0),
-            Color::from_rgba(1.0, 0.0, 0.0, 1.0),
-        );
+                let p = viewport.image_to_screen(pos);
+
+                frame.fill(
+                    &Path::circle(p,6.0),
+                    Color::from_rgba(1.0, 0.0, 0.0, 1.0),
+                );
+
+                frame.fill_text( Text {
+                    content: lamella.name.clone(),
+                    position: Point::new(p.x + 10.0, p.y),
+                    color: Color::BLACK,
+                    size: 16.0.into(),
+                    ..Text::default()
+                })
+            }
+        }
 
         vec![frame.into_geometry()]
     }

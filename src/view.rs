@@ -1,7 +1,8 @@
 use iced::{Element, Length, Point};
-use iced::widget::{button, container, Canvas, column, row, combo_box, ComboBox, stack};
-use crate::{program, MaposApp};
+use iced::widget::{button, container, Canvas, column, row, ComboBox, stack};
+use crate::{MaposApp};
 use crate::messages::Message;
+use crate::program::canvas;
 use crate::styles::containers;
 
 impl MaposApp {
@@ -23,24 +24,33 @@ impl MaposApp {
         ).style(|_| containers::toolbar());
 
         /*--------------------------------------- Canvas -----------------------------------------*/
-        let image = Canvas::new(program::canvas::ImageCanvas {
-            handle: self.handle.clone(),
-            annotated_sites: None,
-            img_size: self.img_size,
-            rotation: self.rotation,
-        }).width(Length::Fill).height(Length::Fill);
 
-        let canvas = if self.handle.is_some() {
-            let overlay = Canvas::new(program::canvas::OverlayCanvas {
-                img_size: self.img_size,
-                rotation: self.rotation,
-                point: Point::new(-104.3, -124.24),
-            }).width(Length::Fill).height(Length::Fill);
+        let canvas = if let Some(selected) = self.selected_grid.as_ref() {
+            if let Some(grid_ref) = self.app_maps.maps.get(selected) {
+                let image = Canvas::new(canvas::ImageCanvas::new(
+                    self.handle.as_ref(),
+                    grid_ref.map_size,
+                    self.rotation,
+                )).width(Length::Fill).height(Length::Fill);
 
-            stack![image, overlay]
+                if self.handle.is_some() {
+                    let overlay = Canvas::new(canvas::OverlayCanvas::new(
+                        Some(&grid_ref.lamellae),
+                        grid_ref.map_size,
+                        self.rotation,
+                    )).width(Length::Fill).height(Length::Fill);
+
+                    stack![image, overlay]
+                } else {
+                    stack![image]
+                }
+            } else {
+                stack![container("").width(Length::Fill).height(Length::Fill)]
+            }
         } else {
-            stack![image]
+            stack![container("").width(Length::Fill).height(Length::Fill)]
         };
+
 
         let canvas_container = container(canvas)
             .width(Length::Fill)

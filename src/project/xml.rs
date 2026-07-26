@@ -51,11 +51,14 @@ struct Layer {
     #[serde(rename = "StagePosition")]
     stage_position: Option<StagePosition>,
 
+    #[serde(rename = "displayName")]
+    display_name: Option<String>,
+
     #[serde(rename = "pixelSize")]
     pixel_size: Option<PixelSize>,
 
     #[serde(rename = "RealDisplayName")]
-    lamella_name: Option<String>,
+    name: Option<String>,
 
     #[serde(rename = "Guid")]
     lamella_metadata: String,
@@ -158,6 +161,7 @@ pub struct LamellaXML {
     pub lamella_status: LamellaStatus,
 }
 
+#[derive(Debug)]
 pub struct Position {
     pub x: f32,
     pub y: f32,
@@ -192,7 +196,10 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
         // Parse TileLayer (for stitched map) and AnnotationLayer (for lamellae metadata files)
         for layer in grid.layers.anytype {
             match layer.kind {
-                LayerType::TileLayer => { (pixel_size, grid_position) = parse_tile_layer(layer)? },
+                LayerType::TileLayer => {
+                    pixel_size = layer.pixel_size.unwrap().value;
+                    println!("{}", pixel_size);
+                },
                 LayerType::AnnotationLayer => {
                     let position = Position {
                         x: layer.stage_position.as_ref().unwrap().x,
@@ -202,7 +209,16 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
                     let lamella = parse_annotation_layer(&path, layer, position)?;
                     lamellae.push(lamella)
                 },
-                LayerType::ImagePyramidLayer => { continue }
+                LayerType::ImagePyramidLayer => {
+                    if let Some(name) = &layer.name {
+                        if name.starts_with("Electron") {
+                            let x = layer.stage_position.as_ref().unwrap().x;
+                            let y = layer.stage_position.as_ref().unwrap().y;
+
+                            grid_position = Position { x, y };
+                        }
+                    }
+                }
             }
         }
 
@@ -220,23 +236,11 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
     Ok(xml_data)
 }
 
-fn parse_tile_layer(layer: Layer) -> Result<(f32, Position), Box<dyn std::error::Error>> {
-    let x = layer.stage_position.as_ref().unwrap().x;
-    let y = layer.stage_position.as_ref().unwrap().y;
-
-    let pixel_size = layer.pixel_size.unwrap().value;
-
-    let pos = Position { x, y };
-
-    Ok((pixel_size, pos))
-}
-
 fn parse_annotation_layer(root: &PathBuf, layer: Layer, position: Position) -> Result<LamellaXML, Box<dyn std::error::Error>>  {
-    let lamella_name = layer.lamella_name.unwrap();
+    let lamella_name = layer.name.unwrap();
 
     let x = layer.stage_position.as_ref().unwrap().x;
     let y = layer.stage_position.as_ref().unwrap().y;
-    let lamella_position = Position { x, y };
 
     let metadata_path = root.join("MetaData").join(layer.lamella_metadata).join("Cryo.data");
 

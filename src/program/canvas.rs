@@ -134,12 +134,10 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
 
         if self.lamellae.is_some() {
             for lamella in self.lamellae.unwrap() {
-                let pos = Point::new(
-                    lamella.position.x,
-                    -lamella.position.y,
-                );
-
-                let p = viewport.image_to_screen(pos);
+                let p = viewport.image_to_screen(Point::new(
+                    -lamella.position.x,
+                    lamella.position.y,
+                ));
 
                 frame.fill(
                     &Path::circle(p,6.0),
@@ -197,21 +195,11 @@ impl Viewport {
 
     // Image coordinates -> Canvas coordinates
     fn image_to_screen(&self, point: Point) -> Point {
-        let scaled = Vector {
-            x: point.x * self.scale,
-            y: point.y * self.scale,
-        };
-
         let center = self.center();
 
-        let rotated = rotate_vector(
-            scaled,
-            self.rotation,
-        );
-
         Point {
-            x: center.x + rotated.x,
-            y: center.y + rotated.y,
+            x: center.x + point.x * self.scale,
+            y: center.y + point.y * self.scale,
         }
     }
 

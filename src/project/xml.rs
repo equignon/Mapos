@@ -1,3 +1,5 @@
+// xml.rs
+
 use std::fs;
 use std::io::{Error, ErrorKind};
 use std::path::PathBuf;
@@ -198,7 +200,7 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
             match layer.kind {
                 LayerType::TileLayer => {
                     pixel_size = layer.pixel_size.unwrap().value;
-                    println!("{}", pixel_size);
+                    println!("TileLayer: {}", pixel_size);
                 },
                 LayerType::AnnotationLayer => {
                     let position = Position {
@@ -211,7 +213,7 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
                 },
                 LayerType::ImagePyramidLayer => {
                     if let Some(name) = &layer.name {
-                        if name.starts_with("Electron") {
+                        if name.starts_with("Tile Set") && name.ends_with("(stitched)") {
                             let x = layer.stage_position.as_ref().unwrap().x;
                             let y = layer.stage_position.as_ref().unwrap().y;
 

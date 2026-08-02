@@ -1,3 +1,5 @@
+// maps.rs
+
 use std::collections::HashMap;
 use image::RgbaImage;
 use rfd::FileDialog;

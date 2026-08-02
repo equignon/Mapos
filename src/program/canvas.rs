@@ -139,9 +139,19 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
                     lamella.position.y,
                 ));
 
+                let image_center = viewport.image_to_screen(Point::new(
+                    0.0,
+                    0.0,
+                ));
+
                 frame.fill(
                     &Path::circle(p,6.0),
                     Color::from_rgba(1.0, 0.0, 0.0, 1.0),
+                );
+
+                frame.fill(
+                    &Path::circle(image_center,6.0),
+                    Color::from_rgba(0.0, 1.0, 0.0, 1.0),
                 );
 
                 frame.fill_text( Text {

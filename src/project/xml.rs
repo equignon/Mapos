@@ -181,7 +181,9 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
     };
 
     // Read XML and parse it
-    let xml = std::fs::read_to_string(maps_path)?;
+
+    let xml = fs::read_to_string(maps_path)?;
+
     let parsed: PerseusProject = from_str(&xml)?;
 
     xml_data.project_name = parsed.project_name;
@@ -197,8 +199,14 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
         for layer in grid.layers.anytype {
             match layer.kind {
                 LayerType::TileLayer => {
-                    pixel_size = layer.pixel_size.unwrap().value;
-                    println!("{}", pixel_size);
+                    if layer.pixel_size.is_some() {
+                        pixel_size = layer.pixel_size.unwrap().value;
+                    }
+
+                    let x = layer.stage_position.as_ref().unwrap().x;
+                    let y = layer.stage_position.as_ref().unwrap().y;
+
+                    grid_position = Position { x, y };
                 },
                 LayerType::AnnotationLayer => {
                     let position = Position {
@@ -207,17 +215,21 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
                     };
 
                     let lamella = parse_annotation_layer(&path, layer, position)?;
-                    lamellae.push(lamella)
+                    lamellae.push(lamella);
                 },
                 LayerType::ImagePyramidLayer => {
-                    if let Some(name) = &layer.name {
-                        if name.starts_with("Electron") {
-                            let x = layer.stage_position.as_ref().unwrap().x;
-                            let y = layer.stage_position.as_ref().unwrap().y;
 
-                            grid_position = Position { x, y };
-                        }
-                    }
+                    continue
+
+                    // if let Some(name) = &layer.name {
+                    //     if name.starts_with("Electron") {
+                    //         let x = layer.stage_position.as_ref().unwrap().x;
+                    //         let y = layer.stage_position.as_ref().unwrap().y;
+                    //
+                    //         grid_position = Position { x, y };
+                    //         println!("ImagePyramidLayer");
+                    //     }
+                    // }
                 }
             }
         }

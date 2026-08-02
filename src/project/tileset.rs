@@ -102,43 +102,36 @@ fn create_lamella_sites(
 ) -> Result<Vec<LamellaSite>, Box<dyn std::error::Error>> {
     let mut lamellae: Vec<LamellaSite> = Vec::new();
 
+    let theta = 5.0_f32.to_radians();
+    let(sin_t, cos_t) = theta.sin_cos();
+
     for lamella in lamella_xml {
         // Calculate relative position to the center of the image
 
-        println!("{}", lamella.lamella_name);
-        println!("real size: {:?}", real_size);
+        let l_x = lamella.lamella_position.x * cos_t - lamella.lamella_position.y * sin_t;
+        let l_y = lamella.lamella_position.x * sin_t + lamella.lamella_position.y * cos_t;
 
-        println!("grid size: {:?}", grid_position);
-        println!("lamella: {:?}", lamella.lamella_position);
-
-        let mut x_relative = grid_position.x - lamella.lamella_position.x;
-        let mut y_relative = grid_position.y - lamella.lamella_position.y;
-
-        println!("{}, {}", x_relative, y_relative);
+        let mut x_relative = grid_position.x - l_x;
+        let mut y_relative = grid_position.y - l_y;
 
         // Convert from meters to pixels
 
         x_relative = x_relative / pixel_size;
         y_relative = y_relative / pixel_size;
 
-        println!("{}, {}", x_relative, y_relative);
-
         // Account for image scaling between original image size and stitched map
 
         let scale_x = real_size.0 / stitched_map_size.0;
         let scale_y = real_size.1 / stitched_map_size.1;
 
-        println!("{}, {}", scale_x, scale_y);
+        // let scale_x = 7.0;
+        // let scale_y = 7.0;
 
         x_relative = x_relative / scale_x;
         y_relative = y_relative / scale_y;
 
-        println!("{}, {}", x_relative, y_relative);
-
-        println!("");
-        println!("");
-        println!("");
-        println!("");
+        // let x_final = x_relative * cos_t - y_relative * sin_t;
+        // let y_final = x_relative * sin_t + y_relative * cos_t;
 
         lamellae.push(LamellaSite::new(
             lamella.lamella_name.clone(),

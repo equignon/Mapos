@@ -70,6 +70,7 @@ impl MaposApp {
     }
 
     fn flip_map(&mut self) -> Task<Message> {
+        // Flip both map and lamella sites on the X axis
         if self.selected_grid.is_some() {
             let key = self.selected_grid.as_ref().unwrap();
             let map = self.app_maps.maps.get_mut(key).unwrap();
@@ -87,6 +88,7 @@ impl MaposApp {
     }
 
     fn change_rotation(&mut self, rotation: f32) -> Task<Message> {
+        // Update the rotation
         self.rotation = rotation;
         Task::none()
     }

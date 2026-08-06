@@ -96,7 +96,7 @@ impl<'a> Program<Message> for ImageCanvas<'a> {
                 );
 
                 frame.translate(Vector::new(center.x, center.y));
-                frame.rotate(self.rotation);
+                frame.rotate(self.rotation.to_radians());
                 frame.translate(Vector::new(-center.x, -center.y));
 
                 frame.draw_image(
@@ -141,19 +141,9 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
                     lamella.position.y,
                 ));
 
-                let image_center = viewport.image_to_screen(Point::new(
-                    0.0,
-                    0.0,
-                ));
-
                 frame.fill(
                     &Path::circle(p,6.0),
                     Color::from_rgba(1.0, 0.0, 0.0, 1.0),
-                );
-
-                frame.fill(
-                    &Path::circle(image_center,6.0),
-                    Color::from_rgba(0.0, 1.0, 0.0, 1.0),
                 );
 
                 frame.fill_text( Text {
@@ -199,6 +189,8 @@ impl Viewport {
     }
 
     fn center(&self) -> Point {
+        // Get the center of the image
+
         Point {
             x: self.x + self.width / 2.0,
             y: self.y + self.height / 2.0,
@@ -209,29 +201,13 @@ impl Viewport {
     fn image_to_screen(&self, point: Point) -> Point {
         let center = self.center();
 
-        Point {
-            x: center.x + point.x * self.scale,
-            y: center.y + point.y * self.scale,
-        }
-    }
+        let scaled = Vector { x: point.x * self.scale, y: point.y * self.scale };
 
-    // Canvas coordinated -> Image coordinates
-    fn screen_to_image(&self, point: Point) -> Point {
-        let center = self.center();
-
-        let relative = Vector {
-            x: point.x - center.x,
-            y: point.y - center.y
-        };
-
-        let unrotated = rotate_vector(
-            relative,
-            -self.rotation
-        );
+        let rotated = rotate_vector(scaled, self.rotation.to_radians());
 
         Point {
-            x: unrotated.x / self.scale,
-            y: unrotated.y / self.scale
+            x: center.x + rotated.x,
+            y: center.y + rotated.y,
         }
     }
 }

@@ -23,11 +23,6 @@ struct MaposApp {
     grids: combo_box::State<String>,
     selected_grid: Option<String>,
     handle: Option<iced_image::Handle>,
-    
-    grid_maps: HashMap<String, RgbaImage>,
-    
-    
-    
 
     img_size: (f32, f32),
     rotation: f32,
@@ -50,7 +45,6 @@ impl MaposApp {
 
         Self {
             app_maps: MapsData::new(),
-            grid_maps: HashMap::new(),
             grids: combo_box::State::new(keys),
             selected_grid: None,
             handle: None,

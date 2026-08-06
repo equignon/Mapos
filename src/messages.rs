@@ -11,4 +11,5 @@ pub(crate) enum Message {
     GridSelected(String),
     ChangeMap,
     FlipMap,
+    RotationChanged(f32),
 }

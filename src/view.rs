@@ -1,5 +1,5 @@
 use iced::{Element, Length, Point};
-use iced::widget::{button, container, Canvas, column, row, ComboBox, stack};
+use iced::widget::{button, container, Canvas, column, row, ComboBox, stack, slider};
 use crate::{MaposApp};
 use crate::messages::Message;
 use crate::program::canvas;
@@ -10,17 +10,22 @@ impl MaposApp {
         /*--------------------------------------- Toolbar ----------------------------------------*/
 
         let load_image = button("Load").on_press(Message::LoadProject);
+
         let delete_image = button("Delete").on_press(Message::DeleteProject);
+
         let grid_select = ComboBox::new(
             &self.grids,
             "Select grid...",
             self.selected_grid.as_ref(),
             Message::GridSelected,
         );
+
         let flip_map = button("Flip").on_press(Message::FlipMap);
 
+        let rotation_slider = slider(-180.0..=180.00, self.rotation, Message::RotationChanged);
+
         let toolbar = container(
-            row![load_image, delete_image, grid_select, flip_map].spacing(10)
+            row![load_image, delete_image, grid_select, flip_map, rotation_slider].spacing(10)
         ).style(|_| containers::toolbar());
 
         /*--------------------------------------- Canvas -----------------------------------------*/

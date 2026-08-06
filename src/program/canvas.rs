@@ -79,6 +79,7 @@ impl<'a> Program<Message> for ImageCanvas<'a> {
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
 
+        // Draw image if one is selected
         if let Some(handle) = self.handle {
             let viewport = Viewport::fit(
                 bounds,
@@ -88,19 +89,20 @@ impl<'a> Program<Message> for ImageCanvas<'a> {
             );
 
             frame.with_save(|frame| {
+                // Place stitched image to the center of the canvas
                 let center = Point::new(
                     viewport.x + viewport.width / 2.0,
                     viewport.y + viewport.height / 2.0,
                 );
 
                 frame.translate(Vector::new(center.x, center.y));
-                frame.rotate(Radians(self.rotation));
+                frame.rotate(self.rotation);
                 frame.translate(Vector::new(-center.x, -center.y));
 
                 frame.draw_image(
                     Rectangle {
                         x: viewport.x,
-                        y: viewport.y,
+                        y: viewport.y + 50.0,
                         width: viewport.width,
                         height: viewport.height,
                     },

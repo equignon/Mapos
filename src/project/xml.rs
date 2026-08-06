@@ -220,18 +220,7 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
                     lamellae.push(lamella);
                 },
                 LayerType::ImagePyramidLayer => {
-
                     continue
-
-                    // if let Some(name) = &layer.name {
-                    //     if name.starts_with("Electron") {
-                    //         let x = layer.stage_position.as_ref().unwrap().x;
-                    //         let y = layer.stage_position.as_ref().unwrap().y;
-                    //
-                    //         grid_position = Position { x, y };
-                    //         println!("ImagePyramidLayer");
-                    //     }
-                    // }
                 }
             }
         }
@@ -253,9 +242,7 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
 fn parse_annotation_layer(root: &PathBuf, layer: Layer, position: Position) -> Result<LamellaXML, Box<dyn std::error::Error>>  {
     let lamella_name = layer.name.unwrap();
 
-    let x = layer.stage_position.as_ref().unwrap().x;
-    let y = layer.stage_position.as_ref().unwrap().y;
-
+    // TODO create the metadata path before trying to open the file in the match brackets
     let metadata_path = root.join("MetaData").join(layer.lamella_metadata).join("Cryo.data");
 
     let xml = fs::read_to_string(metadata_path)?;

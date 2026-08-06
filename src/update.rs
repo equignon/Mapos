@@ -4,6 +4,7 @@ use image::imageops;
 use iced::widget::image as iced_image;
 use crate::MaposApp;
 use crate::messages::Message;
+use crate::project::maps::Position;
 use crate::project::MapsData;
 
 impl MaposApp {
@@ -63,7 +64,16 @@ impl MaposApp {
 
                 imageops::flip_horizontal_in_place(&mut map.stitched_map);
 
+                for lamella in map.lamellae.iter_mut() {
+                    lamella.position.x *= -1.0;
+                }
+
                 Task::done(Message::ChangeMap)
+            },
+            Message::RotationChanged(rotation) => {
+                self.rotation = rotation;
+                println!("{}", self.rotation);
+                Task::none()
             }
             _ => Task::none(),
         }

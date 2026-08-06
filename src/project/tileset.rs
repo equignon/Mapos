@@ -24,7 +24,6 @@ pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn
         let lamellae = create_lamella_sites(
             &grid_data.pixel_size,
             &grid_data.grid_position,
-            &AffineTransform::identity(),
             &grid_data.lamellae,
             &map_size,
             &grid_data.real_size,
@@ -94,43 +93,9 @@ fn stitch_map(root: &PathBuf, grid: &String) -> Result<((f32, f32), RgbaImage), 
     Ok(((img_width as f32, img_height as f32), stitched_map))
 }
 
-
-
-
-#[derive(Debug, Clone, Copy)]
-pub struct AffineTransform {
-    pub m11: f64,
-    pub m12: f64,
-    pub m21: f64,
-    pub m22: f64,
-    pub offset_x: f64, // meters
-    pub offset_y: f64, // meters
-}
-
-impl AffineTransform {
-    pub fn identity() -> Self {
-        Self { m11: 1.0, m12: 0.0, m21: 0.0, m22: 1.0, offset_x: 0.0, offset_y: 0.0 }
-    }
-
-    // Apply to a point given in meters (stage-space), returns meters.
-    pub fn apply(&self, x: f64, y: f64) -> (f64, f64) {
-        let xp = x * self.m11 + y * self.m21 + self.offset_x;
-        let yp = x * self.m12 + y * self.m22 + self.offset_y;
-        (xp, yp)
-    }
-}
-
-
-
-
-
-
-
-
 fn create_lamella_sites(
     pixel_size: &f32,
     grid_position: &Position,
-    stitch_transform: &AffineTransform,
     lamella_xml: &Vec<LamellaXML>,
     stitched_map_size: &(f32, f32),
     real_size: &(f32, f32),
@@ -159,28 +124,20 @@ fn create_lamella_sites(
         let scale_x = real_size.0 / stitched_map_size.0;
         let scale_y = real_size.1 / stitched_map_size.1;
 
-        // let scale_x = 7.0;
-        // let scale_y = 7.0;
-
         x_relative = x_relative / scale_x;
         y_relative = y_relative / scale_y;
 
-        // let x_final = x_relative * cos_t - y_relative * sin_t;
-        // let y_final = x_relative * sin_t + y_relative * cos_t;
+        let x_final = x_relative * cos_t - y_relative * sin_t;
+        let y_final = x_relative * sin_t + y_relative * cos_t;
 
         lamellae.push(LamellaSite::new(
             lamella.lamella_name.clone(),
-            Position::new(dx_corr as f32, dy_corr as f32),
+            Position::new(x_final, y_final),
             lamella.angle,
             lamella.lamella_status.clone(),
             None,
         ))
     }
-
-/*    println!("{:?}", name);
-    println!("{:?}", xval);
-    println!("{:?}", yval);
-    println!("{:?}", grid_position);*/
 
     Ok(lamellae)
 }

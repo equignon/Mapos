@@ -102,6 +102,7 @@ fn create_lamella_sites(
 ) -> Result<Vec<LamellaSite>, Box<dyn std::error::Error>> {
     let mut lamellae: Vec<LamellaSite> = Vec::new();
 
+    // TODO extract rotation from XML
     let theta = 5.0614622876346083_f32.to_radians();
     let(sin_t, cos_t) = theta.sin_cos();
 

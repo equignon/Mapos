@@ -102,7 +102,7 @@ fn create_lamella_sites(
 ) -> Result<Vec<LamellaSite>, Box<dyn std::error::Error>> {
     let mut lamellae: Vec<LamellaSite> = Vec::new();
 
-    let theta = 5.0_f32.to_radians();
+    let theta = 5.0614622876346083_f32.to_radians();
     let(sin_t, cos_t) = theta.sin_cos();
 
     for lamella in lamella_xml {
@@ -111,8 +111,11 @@ fn create_lamella_sites(
         let l_x = lamella.lamella_position.x * cos_t - lamella.lamella_position.y * sin_t;
         let l_y = lamella.lamella_position.x * sin_t + lamella.lamella_position.y * cos_t;
 
-        let mut x_relative = grid_position.x - l_x;
-        let mut y_relative = grid_position.y - l_y;
+        let g_x = grid_position.x * cos_t - grid_position.y * sin_t;
+        let g_y = grid_position.x * sin_t + grid_position.y * cos_t;
+
+        let mut x_relative = g_x - l_x;
+        let mut y_relative = g_y - l_y;
 
         // Convert from meters to pixels
 
@@ -127,12 +130,12 @@ fn create_lamella_sites(
         x_relative = x_relative / scale_x;
         y_relative = y_relative / scale_y;
 
-        let x_final = x_relative * cos_t - y_relative * sin_t;
-        let y_final = x_relative * sin_t + y_relative * cos_t;
+/*        let x_final = x_relative * cos_t - y_relative * sin_t;
+        let y_final = x_relative * sin_t + y_relative * cos_t;*/
 
         lamellae.push(LamellaSite::new(
             lamella.lamella_name.clone(),
-            Position::new(x_final, y_final),
+            Position::new(x_relative, y_relative),
             lamella.angle,
             lamella.lamella_status.clone(),
             None,

@@ -1,19 +1,13 @@
 mod styles;
-mod core;
 mod project;
 mod program;
 mod messages;
 mod update;
 mod view;
 
-use std::collections::HashMap;
-use iced::{Size};
 use iced::widget::{combo_box};
-use iced::widget::canvas::{Program};
 use iced::widget::image as iced_image;
-use image::{RgbaImage};
 use messages::Message;
-use crate::project::maps::LamellaSite;
 use crate::project::MapsData;
 
 //======================================= Application state ======================================//

@@ -1,14 +1,10 @@
+use rayon::prelude::*;
+use std::fs;
 use std::path::PathBuf;
-use image::{image_dimensions, GenericImage, ImageBuffer, RgbaImage};
-use crate::project::{maps, MapsData};
-use crate::project::xml::{get_tileset_path, LamellaXML, XmlData};
-use super::maps::{GridData, LamellaSite, LamellaStatus, Position};
-
-#[derive(Debug)]
-struct ImageFile {
-    path: PathBuf,
-    coords: (u32, u32),
-}
+use image::{ImageBuffer, RgbaImage, imageops};
+use crate::project::{MapsData};
+use crate::project::xml::{LamellaXML, XmlData, Tile};
+use super::maps::{GridData, LamellaSite, Position};
 
 pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn std::error::Error>> {
     // Common values for all grids in project
@@ -19,7 +15,7 @@ pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn
     for grid_data in &xml_data.grids_data {
         let grid_name = format!("{} - {}", project_name, grid_data.grid_name);
 
-        let (map_size, stitched_map) = stitch_map(root, &grid_data.grid_name)?;
+        let (map_size, stitched_map) = stitch_map(root, &grid_data.grid_name, &grid_data.tiles)?;
 
         let lamellae = create_lamella_sites(
             &grid_data.pixel_size,
@@ -29,68 +25,96 @@ pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn
             &grid_data.real_size,
         )?;
 
-        maps.add_grid(grid_name, GridData::new(grid_data.grid_name.clone(), stitched_map, map_size, lamellae))
+        maps.add_grid(grid_name, GridData::new(stitched_map, map_size, lamellae))
     }
-
     Ok(())
 }
 
-fn stitch_map(root: &PathBuf, grid: &String) -> Result<((f32, f32), RgbaImage), Box<dyn std::error::Error>> {
+fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>) -> Result<((f32, f32), RgbaImage), Box<dyn std::error::Error>> {
     // Get the path to the correct tile set
 
-    let tileset_path = get_tileset_path(root, grid)?
-        .join("T000-Z000-CH0")
-        .join("data")
-        .join("l_1");
+    let tileset_dir = get_tileset_folder(&root.join("LayersData").join(grid_name)).unwrap();
 
-    //---------- Create the list of images to be stitched as well as their coordinates
+    // Determine stitched map structure
 
-    let mut img_list: Vec<ImageFile> = Vec::new();
+    let max_row = tiles.iter().map(|t| t.row).max().unwrap();
+    let max_col = tiles.iter().map(|t| t.column).max().unwrap();
 
-    for folder in tileset_path.read_dir()? {
-        let folder = folder?;
-        let mut row = 0;
+    // TODO extract dimensions from XML file
+    let tile_height = 2048.0f32;
+    let tile_width = 3072.0f32;
 
-        for file in folder.path().read_dir()? {
-            // Extract column index from folder path
+    // TODO extract overlap from XML file
+    let overlap_x = tile_width * 0.1;
+    let overlap_y = tile_height * 0.1;
 
-            let col = folder
-                .path()
-                .components()
-                .filter_map(|c| c.as_os_str().to_str())
-                .find_map(|p| p.strip_prefix("c_"))
-                .and_then(|s| s.parse::<u32>().ok())
-                .unwrap();
+    let step_x = tile_width - overlap_x;
+    let step_y = tile_height - overlap_y;
 
-            img_list.push(ImageFile { path: file?.path(), coords: (col, row) });
+    // Scale down dimensions
 
-            row += 1;
-        }
-    };
+    // Of note: if the final image is too big, it will introduce graphic glitch when rotation it. 10
+    // seems to be a good middle ground between image quality and a 'working' image
+    let scale = 10u32;
 
-    //---------- Stitch images
+    let tile_height_scaled = (tile_height / scale as f32) as u32;
+    let tile_width_scaled = (tile_width / scale as f32) as u32;
 
-    // Calculate stitched image dimension
-    let (width, height) = image_dimensions(&img_list[0].path)?;
+    let step_x_scaled = step_x / scale as f32;
+    let step_y_scaled = step_y / scale as f32;
 
-    let max_col = img_list.iter().map(|v| v.coords.0 + 1).max().unwrap();
-    let max_row = img_list.iter().map(|v| v.coords.1 + 1).max().unwrap();
+    let canvas_width = (tile_width_scaled as f32 + max_col as f32 * step_x_scaled) as u32;
+    let canvas_height = (tile_height_scaled as f32 + max_row as f32 * step_y_scaled) as u32;
 
-    let img_width = width * max_col;
-    let img_height = height * max_row;
+    // Use multithreading to decode and downsize the different tiles
 
-    let mut stitched_map: RgbaImage = ImageBuffer::new(img_width, img_height);
+    let placed_tiles: Vec<(u32, u32, RgbaImage)> = tiles
+        .par_iter()
+        .map(|tile| {
+            let tile_path = &tileset_dir.join(tile.filename.clone());
+            let img = image::open(&tile_path)
+                .unwrap_or_else(|e| panic!("Failed to open {:?}: {e}", tile_path))
+                .to_rgba8();
+            let img = imageops::resize(
+                &img,
+                tile_width_scaled,
+                tile_height_scaled,
+                imageops::FilterType::Triangle
+            );
+            let x = (tile.column as f32 * step_x_scaled) as u32;
+            let y = (tile.row as f32 * step_y_scaled) as u32;
+            (x, y, img)
+        })
+        .collect();
 
-    for tile in img_list {
-        let img = image::open(tile.path)?;
+    let mut stitched_map: RgbaImage = ImageBuffer::new(canvas_width, canvas_height);
 
-        let x = tile.coords.0 * width;
-        let y = tile.coords.1 * height;
+    for (x, y, img) in &placed_tiles {
+        imageops::replace(&mut stitched_map, img, *x as i64, *y as i64);
+    }
 
-        stitched_map.copy_from(&img, x, y)?;
-    };
+    let map_size = (canvas_width as f32, canvas_height as f32);
 
-    Ok(((img_width as f32, img_height as f32), stitched_map))
+    Ok((map_size, stitched_map))
+}
+
+fn get_tileset_folder(grid_directory: &PathBuf) -> Option<PathBuf> {
+    // Build the correct tileset folder
+
+    fs::read_dir(grid_directory)
+        .ok()?
+        .filter_map(Result::ok)
+        .find_map(|e| {
+            let name = e.file_name();
+            let name = name.to_string_lossy();
+
+            // Handle the names being either "Tile Set" or "Tile Set ([0-9])"
+            if name == "Tile Set" || (name.starts_with("Tile Set") && name.ends_with(")")) {
+                Some(e.path())
+            } else {
+                None
+            }
+        })
 }
 
 fn create_lamella_sites(
@@ -103,7 +127,7 @@ fn create_lamella_sites(
     let mut lamellae: Vec<LamellaSite> = Vec::new();
 
     // TODO extract rotation from XML
-    let theta = 5.0614622876346083_f32.to_radians();
+    let theta = 5.0614622876346083f32.to_radians();
     let(sin_t, cos_t) = theta.sin_cos();
 
     for lamella in lamella_xml {

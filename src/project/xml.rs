@@ -1,5 +1,3 @@
-// xml.rs
-
 use std::fs;
 use std::io::{Error, ErrorKind};
 use std::path::PathBuf;
@@ -53,17 +51,44 @@ struct Layer {
     #[serde(rename = "StagePosition")]
     stage_position: Option<StagePosition>,
 
-    #[serde(rename = "displayName")]
-    display_name: Option<String>,
-
     #[serde(rename = "pixelSize")]
     pixel_size: Option<PixelSize>,
+
+    #[serde(rename = "tilesForSerialization")]
+    tiles: Option<TilesForSerialization>,
 
     #[serde(rename = "RealDisplayName")]
     name: Option<String>,
 
     #[serde(rename = "Guid")]
     lamella_metadata: String,
+}
+
+#[derive(Deserialize, Debug)]
+struct TilesForSerialization {
+    #[serde(rename = "TileData")]
+    tiles: Vec<TileData>,
+}
+
+#[derive(Deserialize, Debug)]
+struct TileData {
+    acquired: bool,
+    column: u32,
+    row: u32,
+
+    #[serde(rename = "tileImageRecordsList")]
+    tile_records: Option<TileImageRecordsList>
+}
+
+#[derive(Deserialize, Debug)]
+struct TileImageRecordsList {
+    #[serde(rename = "TileImageRecord", default)]
+    record: ImageRecord
+}
+
+#[derive(Deserialize, Debug, Default)]
+struct ImageRecord {
+    filename: String,
 }
 
 #[derive(Deserialize, Debug)]
@@ -153,6 +178,7 @@ pub struct GridXML {
     pub grid_position: Position,
     pub pixel_size: f32,
     pub lamellae: Vec<LamellaXML>,
+    pub tiles: Vec<Tile>,
     pub real_size: (f32, f32),
 }
 
@@ -167,6 +193,11 @@ pub struct LamellaXML {
 pub struct Position {
     pub x: f32,
     pub y: f32,
+}
+pub struct Tile {
+    pub column: u32,
+    pub row: u32,
+    pub filename: String,
 }
 
 //========================================== Functions ===========================================//
@@ -195,6 +226,7 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
         let grid_name = grid.grid_name;
         let mut pixel_size = 0.0;
         let mut grid_position = Position {x: 0.0, y: 0.0 };
+        let mut tiles: Vec<Tile> = Vec::new();
         let mut lamellae: Vec<LamellaXML> = Vec::new();
 
         // Parse TileLayer (for stitched map) and AnnotationLayer (for lamellae metadata files)
@@ -209,6 +241,16 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
                     let y = layer.stage_position.as_ref().unwrap().y;
 
                     grid_position = Position { x, y };
+
+                    for tile_data in layer.tiles.unwrap().tiles {
+                        if tile_data.acquired {
+                            tiles.push(Tile {
+                                column: tile_data.column,
+                                row: tile_data.row,
+                                filename: tile_data.tile_records.unwrap().record.filename,
+                            })
+                        }
+                    }
                 },
                 LayerType::AnnotationLayer => {
                     let position = Position {
@@ -240,6 +282,7 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
             grid_position,
             pixel_size,
             lamellae,
+            tiles,
             real_size,
         });
     }

@@ -1952,6 +1952,7 @@ dependencies = [
  "iced",
  "image",
  "quick-xml 0.41.0",
+ "rayon",
  "rfd",
  "serde",
 ]

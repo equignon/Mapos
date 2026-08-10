@@ -22,15 +22,6 @@ struct MaposApp {
     rotation: f32,
 }
 
-//====================================== Application structs =====================================//
-
-struct UiState {
-    grid_list: combo_box::State<String>,
-    selected_grid: Option<String>,
-    handle: Option<iced_image::Handle>,
-    rotation: f32,
-}
-
 //======================================== Application GUI =======================================//
 
 impl MaposApp {

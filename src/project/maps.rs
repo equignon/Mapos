@@ -1,5 +1,3 @@
-// maps.rs
-
 use std::collections::HashMap;
 use image::RgbaImage;
 use rfd::FileDialog;
@@ -16,7 +14,6 @@ pub struct MapsData {
 
 #[derive(Default)]
 pub(crate) struct GridData {
-    pub name: String,
     pub stitched_map: RgbaImage,
     pub map_size: (f32, f32),
     pub lamellae: Vec<LamellaSite>,
@@ -40,13 +37,11 @@ impl MapsData {
 
 impl GridData {
     pub(crate) fn new(
-        name: String,
         stitched_map: RgbaImage,
         map_size: (f32, f32),
         lamellae: Vec<LamellaSite>,
     ) -> Self {
         Self {
-            name,
             stitched_map,
             map_size,
             lamellae,
@@ -98,8 +93,8 @@ impl MapsData {
         create_map(self, &xml_data)
     }
 
-    pub fn delete_project(&mut self, project: String) -> Result<(), Box<dyn std::error::Error>> {
+/*    pub fn delete_project(&mut self, project: String) -> Result<(), Box<dyn std::error::Error>> {
 
         Ok(())
-    }
+    }*/
 }

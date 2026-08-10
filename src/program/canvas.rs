@@ -1,10 +1,9 @@
-use std::collections::HashMap;
-use iced::{Color, Point, Radians, Rectangle, Vector};
-use iced::advanced::image::{Handle, Image};
+use iced::{Color, Point, Rectangle, Vector};
+use iced::advanced::image::{Handle};
 use iced::widget::canvas;
 use iced::widget::canvas::{Path, Program, Text};
 use crate::Message;
-use crate::project::maps::{GridData, LamellaSite};
+use crate::project::maps::{LamellaSite};
 
 //======================================== Canvas structs ========================================//
 pub(crate) struct ImageCanvas<'a> {
@@ -26,12 +25,6 @@ struct Viewport {
     height: f32,
     scale: f32,
     rotation: f32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Site {
-    x: i32,
-    y: i32,
 }
 
 //========================================= Constructors =========================================//
@@ -102,7 +95,7 @@ impl<'a> Program<Message> for ImageCanvas<'a> {
                 frame.draw_image(
                     Rectangle {
                         x: viewport.x,
-                        y: viewport.y + 50.0,
+                        y: viewport.y,
                         width: viewport.width,
                         height: viewport.height,
                     },
@@ -203,7 +196,10 @@ impl Viewport {
 
         let scaled = Vector { x: point.x * self.scale, y: point.y * self.scale };
 
-        let rotated = rotate_vector(scaled, self.rotation.to_radians());
+        // Stitched image is built with a rotation of 0 degree but all data within a Maps project
+        // are stored with a rotation of -5 degrees. Thus, it needs to be taken in account when placing
+        // lamella sites.
+        let rotated = rotate_vector(scaled, (self.rotation + 5.0).to_radians());
 
         Point {
             x: center.x + rotated.x,

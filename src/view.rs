@@ -1,4 +1,4 @@
-use iced::{Element, Length, Point};
+use iced::{Element, Length};
 use iced::widget::{button, container, Canvas, column, row, ComboBox, stack, slider};
 use crate::{MaposApp};
 use crate::messages::Message;

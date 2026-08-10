@@ -9,3 +9,4 @@ image = "0.25.10"
 quick-xml = { version = "0.41.0", features = ["serialize"] }
 rfd = "0.17.2"
 serde = "1.0.229"
+rayon = "1"

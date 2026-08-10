@@ -20,6 +20,7 @@ struct MaposApp {
 
     img_size: (f32, f32),
     rotation: f32,
+    flipped: bool,
 }
 
 //======================================== Application GUI =======================================//
@@ -35,6 +36,7 @@ impl MaposApp {
             handle: None,
             img_size: (0.0, 0.0),
             rotation: 0.0,
+            flipped: false,
         }
     }
 }

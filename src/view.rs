@@ -36,6 +36,7 @@ impl MaposApp {
                     self.handle.as_ref(),
                     grid_ref.map_size,
                     self.rotation,
+                    self.flipped,
                 )).width(Length::Fill).height(Length::Fill);
 
                 if self.handle.is_some() {
@@ -43,6 +44,7 @@ impl MaposApp {
                         Some(&grid_ref.lamellae),
                         grid_ref.map_size,
                         self.rotation,
+                        self.flipped,
                     )).width(Length::Fill).height(Length::Fill);
 
                     stack![image, overlay]

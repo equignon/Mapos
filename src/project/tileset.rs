@@ -78,20 +78,25 @@ fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>) -> Result<(
 
     let placed_tiles: Vec<(u32, u32, RgbaImage)> = tiles
         .par_iter()
-        .map(|tile| {
-            let tile_path = &tileset_dir.join(tile.filename.clone());
-            let img = image::open(&tile_path)
-                .unwrap_or_else(|e| panic!("Failed to open {:?}: {e}", tile_path))
-                .to_rgba8();
-            let img = imageops::resize(
-                &img,
-                tile_width_scaled,
-                tile_height_scaled,
-                imageops::FilterType::Triangle
-            );
-            let x = (tile.column as f32 * step_x_scaled) as u32;
-            let y = (tile.row as f32 * step_y_scaled) as u32;
-            (x, y, img)
+        .filter_map(|tile| {
+            let tile_path = tileset_dir.join(&tile.filename);
+            match image::open(&tile_path) {
+                Ok(img) => {
+                    let img = img.to_rgba8();
+                    let img = imageops::resize(
+                        &img,
+                        tile_width_scaled,
+                        tile_height_scaled,
+                        imageops::FilterType::Triangle,
+                    );
+                    let x = (tile.column as f32 * step_x_scaled) as u32;
+                    let y = (tile.row as f32 * step_y_scaled) as u32;
+                    Some((x, y, img))
+                }
+                Err(e) => {
+                    None
+                }
+            }
         })
         .collect();
 

@@ -1971,6 +1971,7 @@ name = "mapos"
 version = "0.1.0"
 dependencies = [
  "iced",
+ "iced_graphics",
  "image",
  "quick-xml 0.41.0",
  "rand 0.10.2",

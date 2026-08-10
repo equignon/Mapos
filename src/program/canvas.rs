@@ -1,21 +1,25 @@
-use iced::{Color, Point, Rectangle, Vector};
+use std::collections::{BTreeMap};
+use iced::{Color, Point, Rectangle, Size, Vector};
 use iced::advanced::image::{Handle};
 use iced::widget::canvas;
-use iced::widget::canvas::{Path, Program, Text};
+use iced::widget::canvas::{Path, Program, Stroke, Text};
+use iced_graphics::geometry::Style;
 use crate::Message;
-use crate::project::maps::{LamellaSite};
+use crate::project::maps::{LamellaSite, LamellaStatus};
 
 //======================================== Canvas structs ========================================//
 pub(crate) struct ImageCanvas<'a> {
     handle: Option<&'a Handle>,
     image_size: (f32, f32),
     rotation: f32,
+    flipped: bool,
 }
 
 pub(crate) struct OverlayCanvas<'a> {
     lamellae: Option<&'a Vec<LamellaSite>>,
     image_size: (f32, f32),
     rotation: f32,
+    flipped: bool,
 }
 
 struct Viewport {
@@ -25,6 +29,7 @@ struct Viewport {
     height: f32,
     scale: f32,
     rotation: f32,
+    flipped: bool,
 }
 
 //========================================= Constructors =========================================//
@@ -34,11 +39,13 @@ impl<'a> ImageCanvas<'a> {
         handle: Option<&'a Handle>,
         image_size: (f32, f32),
         rotation: f32,
+        flipped: bool,
     ) -> Self {
         Self {
             handle,
             image_size,
             rotation,
+            flipped
         }
     }
 }
@@ -48,11 +55,13 @@ impl<'a> OverlayCanvas<'a> {
         lamellae: Option<&'a Vec<LamellaSite>>,
         image_size: (f32, f32),
         rotation: f32,
+        flipped: bool,
     ) -> Self {
         Self {
             lamellae,
             image_size,
             rotation,
+            flipped,
         }
     }
 }
@@ -79,6 +88,7 @@ impl<'a> Program<Message> for ImageCanvas<'a> {
                 self.image_size,
                 20.0,
                 self.rotation,
+                self.flipped,
             );
 
             frame.with_save(|frame| {
@@ -125,6 +135,7 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
             self.image_size,
             20.0,
             self.rotation,
+            self.flipped,
         );
 
         if self.lamellae.is_some() {
@@ -134,19 +145,48 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
                     lamella.position.y,
                 ));
 
-                frame.fill(
-                    &Path::circle(p,6.0),
-                    lamella.color.unwrap_or(Color::BLACK),
-                );
+                match lamella.status.clone() {
+                    LamellaStatus::Success | LamellaStatus::InProgress => {
+                        frame.stroke(
+                            &Path::circle(p,8.0),
+                            Stroke {
+                                width: 2.0,
+                                style: Style::from(lamella.color.unwrap_or(Color::BLACK)),
+                                ..Default::default()
+                            }
+                        );
 
-                frame.fill_text( Text {
-                    content: lamella.name.clone(),
-                    position: Point::new(p.x + 10.0, p.y - 8.0),
-                    color: lamella.color.unwrap_or(Color::BLACK),
-                    size: 16.0.into(),
-                    ..Text::default()
-                })
+                        frame.stroke(
+                            &Path::line(
+                                Point::new(p.x - 8.0, p.y),
+                                Point::new(p.x + 8.0, p.y),
+                            ),
+                            Stroke {
+                                width: 2.0,
+                                style: Style::from(lamella.color.unwrap_or(Color::BLACK)),
+                                ..Default::default()
+                            }
+                        );
+
+                        frame.stroke(
+                            &Path::line(
+                                Point::new(p.x, p.y - 8.0),
+                                Point::new(p.x, p.y + 8.0),
+                            ),
+                            Stroke {
+                                width: 2.0,
+                                style: Style::from(lamella.color.unwrap_or(Color::BLACK)),
+                                ..Default::default()
+                            }
+                        );
+
+                        self.draw_lamella_label(&mut frame, lamella, p)
+                    },
+                    _ => {},
+                }
             }
+
+            self.draw_legend(&mut frame, self.lamellae.unwrap(), bounds);
         }
 
         vec![frame.into_geometry()]
@@ -159,6 +199,7 @@ impl Viewport {
         img_size: (f32, f32),
         margin: f32,
         rotation: f32,
+        flipped: bool,
     ) -> Self {
         let avail_width = bounds.width - margin;
         let avail_height = bounds.height - margin;
@@ -178,6 +219,7 @@ impl Viewport {
             height,
             scale,
             rotation,
+            flipped,
         }
     }
 
@@ -199,12 +241,57 @@ impl Viewport {
         // Stitched image is built with a rotation of 0 degree but all data within a Maps project
         // are stored with a rotation of -5 degrees. Thus, it needs to be taken in account when placing
         // lamella sites.
-        let rotated = rotate_vector(scaled, (self.rotation + 5.0).to_radians());
+        let mut rotated = Vector::new(scaled.x, -scaled.y);
+
+        if self.flipped {
+            rotated = rotate_vector(scaled, (self.rotation - 5.0).to_radians());
+        } else {
+            rotated = rotate_vector(scaled, (self.rotation + 5.0).to_radians());
+        }
 
         Point {
             x: center.x + rotated.x,
             y: center.y + rotated.y,
         }
+    }
+}
+
+impl<'a> OverlayCanvas<'a> {
+    fn draw_legend(&self, frame: &mut canvas::Frame, lamellae:&Vec<LamellaSite>, bounds: Rectangle) {
+        let color_palette = lamellae
+            .iter()
+            .map(|l| (l.angle as u32, l.color))
+            .collect::<BTreeMap<_, _>>();
+
+        let mut y = 20.0;
+
+        for (angle, color) in &color_palette {
+            frame.fill_rectangle(
+                Point::new(20.0, y),
+                Size::new(20.0, 20.0),
+                color.unwrap(),
+            );
+
+            frame.fill_text(Text {
+                content: format!("{}°", angle),
+                position: Point::new(50.0, y + 2.0),
+                color: Color::WHITE,
+                size: 14.0.into(),
+                ..Text::default()
+            });
+
+            y += 30.0;
+        }
+    }
+
+    fn draw_lamella_label(&self, frame: &mut canvas::Frame, lamella: &LamellaSite, p: Point) {
+        frame.fill_text( Text {
+            content: lamella.name.clone(),
+            position: Point::new(p.x + 10.0, p.y - 8.0),
+            color: lamella.color.unwrap_or(Color::BLACK),
+            size: 16.0.into(),
+            ..Text::default()
+        })
     }
 }
 

@@ -81,6 +81,13 @@ impl MaposApp {
                 lamella.position.x *= -1.0;
             }
 
+            // Track the flipped status of the canvas to use the right rotation for lamella positioning
+            if self.flipped {
+                self.flipped = false;
+            } else {
+                self.flipped = true;
+            }
+
             Task::done(Message::ChangeMap)
         } else {
             Task::none()

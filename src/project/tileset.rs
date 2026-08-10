@@ -53,15 +53,21 @@ fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>) -> Result<(
 
     // Scale down dimensions
 
-    // Of note: if the final image is too big, it will introduce graphic glitch when rotation it. 10
-    // seems to be a good middle ground between image quality and a 'working' image
-    let scale = 10u32;
+    // Of note: if the final image is too big, it will introduce graphic glitch when rotation it.
+    // Keeping max size of 2048*2048 seems to be reliable.
+    let canvas_width_full = tile_width + max_col as f32 * step_y;
+    let canvas_height_full = tile_height + max_row as f32 * step_x;
 
-    let tile_height_scaled = (tile_height / scale as f32) as u32;
-    let tile_width_scaled = (tile_width / scale as f32) as u32;
+    let scale_x = (canvas_width_full / 2048.0).ceil();
+    let scale_y = (canvas_height_full / 2048.0).ceil();
 
-    let step_x_scaled = step_x / scale as f32;
-    let step_y_scaled = step_y / scale as f32;
+    let scale = scale_x.max(scale_y).max(1.0);
+
+    let tile_height_scaled = (tile_height / scale) as u32;
+    let tile_width_scaled = (tile_width / scale) as u32;
+
+    let step_x_scaled = step_x / scale;
+    let step_y_scaled = step_y / scale;
 
     let canvas_width = (tile_width_scaled as f32 + max_col as f32 * step_x_scaled) as u32;
     let canvas_height = (tile_height_scaled as f32 + max_row as f32 * step_y_scaled) as u32;

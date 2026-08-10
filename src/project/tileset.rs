@@ -17,14 +17,21 @@ pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn
     for grid_data in &xml_data.grids_data {
         let grid_name = format!("{} - {}", project_name, grid_data.grid_name);
 
-        let (map_size, stitched_map) = stitch_map(root, &grid_data.grid_name, &grid_data.tiles)?;
+        let (map_size, stitched_map) = stitch_map(
+            root,
+            &grid_data.grid_name,
+            &grid_data.tiles,
+            &grid_data.scan_resolution,
+            &grid_data.overlap
+        )?;
 
         let lamellae = create_lamella_sites(
             &grid_data.pixel_size,
             &grid_data.grid_position,
             &grid_data.lamellae,
             &map_size,
-            &grid_data.real_size,
+            &grid_data.full_size,
+            &grid_data.rotation,
         )?;
 
         maps.add_grid(grid_name, GridData::new(stitched_map, map_size, lamellae))
@@ -32,7 +39,7 @@ pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn
     Ok(())
 }
 
-fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>) -> Result<((f32, f32), RgbaImage), Box<dyn std::error::Error>> {
+fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>, scan_resolution: &(u32, u32), overlap: &(u32, u32)) -> Result<((f32, f32), RgbaImage), Box<dyn std::error::Error>> {
     // Get the path to the correct tile set
 
     let tileset_dir = get_tileset_folder(&root.join("LayersData").join(grid_name)).unwrap();
@@ -42,13 +49,11 @@ fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>) -> Result<(
     let max_row = tiles.iter().map(|t| t.row).max().unwrap();
     let max_col = tiles.iter().map(|t| t.column).max().unwrap();
 
-    // TODO extract dimensions from XML file
-    let tile_height = 2048.0f32;
-    let tile_width = 3072.0f32;
+    let tile_width = scan_resolution.0 as f32;
+    let tile_height = scan_resolution.1 as f32;
 
-    // TODO extract overlap from XML file
-    let overlap_x = tile_width * 0.1;
-    let overlap_y = tile_height * 0.1;
+    let overlap_x = tile_width * (overlap.0 as f32 / 100.0);
+    let overlap_y = tile_height * (overlap.1 as f32 / 100.0);
 
     let step_x = tile_width - overlap_x;
     let step_y = tile_height - overlap_y;
@@ -93,7 +98,7 @@ fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>) -> Result<(
                     let y = (tile.row as f32 * step_y_scaled) as u32;
                     Some((x, y, img))
                 }
-                Err(e) => {
+                Err(_e) => {
                     None
                 }
             }
@@ -136,11 +141,11 @@ fn create_lamella_sites(
     lamella_xml: &Vec<LamellaXML>,
     stitched_map_size: &(f32, f32),
     real_size: &(f32, f32),
+    rotation: &f32
 ) -> Result<Vec<LamellaSite>, Box<dyn std::error::Error>> {
     let mut lamellae: Vec<LamellaSite> = Vec::new();
 
-    // TODO extract rotation from XML
-    let theta = 5.0614622876346083f32.to_radians();
+    let theta = rotation.to_radians();
     let(sin_t, cos_t) = theta.sin_cos();
 
     let angle_palette = angle_palette(lamella_xml)?;
@@ -182,10 +187,8 @@ fn create_lamella_sites(
             color,
             angle as f32,
             lamella.lamella_status.clone(),
-            None,
         ))
     }
-
     Ok(lamellae)
 }
 

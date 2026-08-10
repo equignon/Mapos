@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use iced::Color;
-use image::{Rgba, RgbaImage};
+use image::{RgbaImage};
 use rfd::FileDialog;
 use crate::project::tileset::create_map;
 pub(crate) use crate::project::xml::{parse_project, XmlData, Position, LamellaStatus};
@@ -26,7 +26,6 @@ pub(crate) struct LamellaSite {
     pub color: Option<Color>,
     pub angle: f32,
     pub status: LamellaStatus,
-    pub annotation: Option<String>
 }
 
 //========================================= Constructors =========================================//
@@ -58,14 +57,12 @@ impl LamellaSite {
         color: Option<Color>,
         angle: f32,
         status: LamellaStatus,
-        annotation: Option<String>,
     ) -> Self { Self {
         name,
         position,
         color,
         angle,
         status,
-        annotation,
         }
     }
 }

@@ -186,7 +186,7 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
                 }
             }
 
-            self.draw_legend(&mut frame, self.lamellae.unwrap(), bounds);
+            self.draw_legend(&mut frame, self.lamellae.unwrap());
         }
 
         vec![frame.into_geometry()]
@@ -241,23 +241,27 @@ impl Viewport {
         // Stitched image is built with a rotation of 0 degree but all data within a Maps project
         // are stored with a rotation of -5 degrees. Thus, it needs to be taken in account when placing
         // lamella sites.
-        let mut rotated = Vector::new(scaled.x, -scaled.y);
 
         if self.flipped {
-            rotated = rotate_vector(scaled, (self.rotation - 5.0).to_radians());
-        } else {
-            rotated = rotate_vector(scaled, (self.rotation + 5.0).to_radians());
-        }
+            let rotated = rotate_vector(scaled, (self.rotation - 5.0).to_radians());
 
-        Point {
-            x: center.x + rotated.x,
-            y: center.y + rotated.y,
+            Point {
+                x: center.x + rotated.x,
+                y: center.y + rotated.y,
+            }
+        } else {
+            let rotated = rotate_vector(scaled, (self.rotation + 5.0).to_radians());
+
+            Point {
+                x: center.x + rotated.x,
+                y: center.y + rotated.y,
+            }
         }
     }
 }
 
 impl<'a> OverlayCanvas<'a> {
-    fn draw_legend(&self, frame: &mut canvas::Frame, lamellae:&Vec<LamellaSite>, bounds: Rectangle) {
+    fn draw_legend(&self, frame: &mut canvas::Frame, lamellae:&Vec<LamellaSite>) {
         let color_palette = lamellae
             .iter()
             .map(|l| (l.angle as u32, l.color))

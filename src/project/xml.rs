@@ -62,6 +62,27 @@ struct Layer {
 
     #[serde(rename = "Guid")]
     lamella_metadata: String,
+
+    #[serde(rename = "overlapHorizontal")]
+    overlap_horizontal: Option<Value>,
+
+    #[serde(rename = "overlapVertical")]
+    overlap_vertical: Option<Value>,
+
+    #[serde(rename = "scanResolution")]
+    scan_resolution: Option<ScanResolution>,
+}
+
+#[derive(Deserialize, Debug)]
+struct ScanResolution {
+    width: u32,
+    height: u32,
+}
+
+#[derive(Deserialize, Debug)]
+struct Value {
+    #[serde(rename = "_value")]
+    value: u32,
 }
 
 #[derive(Deserialize, Debug)]
@@ -99,6 +120,9 @@ struct PixelSize {
 
 #[derive(Deserialize, Debug)]
 struct StagePosition {
+    #[serde(rename = "r")]
+    r: Option<f32>,
+
     #[serde(rename = "x")]
     x: f32,
 
@@ -168,7 +192,6 @@ struct ImageParameters {
 
 pub struct XmlData {
     pub project_name: String,
-    pub real_size: (f32, f32),
     pub grids_data: Vec<GridXML>,
     pub root_path: PathBuf,
 }
@@ -179,7 +202,10 @@ pub struct GridXML {
     pub pixel_size: f32,
     pub lamellae: Vec<LamellaXML>,
     pub tiles: Vec<Tile>,
-    pub real_size: (f32, f32),
+    pub scan_resolution: (u32, u32),
+    pub full_size: (f32, f32),
+    pub rotation: f32,
+    pub overlap: (u32, u32),
 }
 
 pub struct LamellaXML {
@@ -208,7 +234,6 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
 
     let mut xml_data = XmlData {
         project_name: "".parse()?,
-        real_size: (0.0, 0.0),
         grids_data: Vec::new(),
         root_path: path.clone(),
     };
@@ -228,6 +253,9 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
         let mut grid_position = Position {x: 0.0, y: 0.0 };
         let mut tiles: Vec<Tile> = Vec::new();
         let mut lamellae: Vec<LamellaXML> = Vec::new();
+        let mut rotation: f32 = 0.0;
+        let mut scan_resolution: (u32, u32) = (0, 0);
+        let mut overlap: (u32, u32) = (0, 0);
 
         // Parse TileLayer (for stitched map) and AnnotationLayer (for lamellae metadata files)
         for layer in grid.layers.anytype {
@@ -239,6 +267,14 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
 
                     let x = layer.stage_position.as_ref().unwrap().x;
                     let y = layer.stage_position.as_ref().unwrap().y;
+
+                    scan_resolution = (layer.scan_resolution.as_ref().unwrap().width, layer.scan_resolution.as_ref().unwrap().height);
+
+                    overlap = (layer.overlap_horizontal.as_ref().unwrap().value, layer.overlap_vertical.as_ref().unwrap().value);
+
+                    if layer.stage_position.as_ref().unwrap().r.is_some() {
+                        rotation = layer.stage_position.as_ref().unwrap().r.unwrap();
+                    }
 
                     grid_position = Position { x, y };
 
@@ -258,6 +294,10 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
                         y: layer.stage_position.as_ref().unwrap().y,
                     };
 
+                    if layer.stage_position.as_ref().unwrap().r.is_some() {
+                        rotation = layer.stage_position.as_ref().unwrap().r.unwrap();
+                    }
+
                     let metadata_path = &path.clone()
                         .join("MetaData")
                         .join(layer.lamella_metadata.clone())
@@ -275,7 +315,7 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
         }
 
         // Parse pyramid.xml to get the real image size
-        let real_size = parse_pyramid(&path, &grid_name)?;
+        let full_size = parse_pyramid(&path, &grid_name)?;
 
         xml_data.grids_data.push(GridXML {
             grid_name,
@@ -283,7 +323,10 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
             pixel_size,
             lamellae,
             tiles,
-            real_size,
+            scan_resolution,
+            full_size,
+            rotation,
+            overlap,
         });
     }
     Ok(xml_data)

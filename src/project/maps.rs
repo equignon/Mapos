@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use image::RgbaImage;
+use iced::Color;
+use image::{Rgba, RgbaImage};
 use rfd::FileDialog;
 use crate::project::tileset::create_map;
 pub(crate) use crate::project::xml::{parse_project, XmlData, Position, LamellaStatus};
@@ -22,6 +23,7 @@ pub(crate) struct GridData {
 pub(crate) struct LamellaSite {
     pub name: String,
     pub position: Position,
+    pub color: Option<Color>,
     pub angle: f32,
     pub status: LamellaStatus,
     pub annotation: Option<String>
@@ -53,12 +55,14 @@ impl LamellaSite {
     pub(crate) fn new(
         name: String,
         position: Position,
+        color: Option<Color>,
         angle: f32,
         status: LamellaStatus,
         annotation: Option<String>,
     ) -> Self { Self {
         name,
         position,
+        color,
         angle,
         status,
         annotation,

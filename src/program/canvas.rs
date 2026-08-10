@@ -136,13 +136,13 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
 
                 frame.fill(
                     &Path::circle(p,6.0),
-                    Color::from_rgba(1.0, 0.0, 0.0, 1.0),
+                    lamella.color.unwrap_or(Color::BLACK),
                 );
 
                 frame.fill_text( Text {
                     content: lamella.name.clone(),
-                    position: Point::new(p.x + 10.0, p.y),
-                    color: Color::BLACK,
+                    position: Point::new(p.x + 10.0, p.y - 8.0),
+                    color: lamella.color.unwrap_or(Color::BLACK),
                     size: 16.0.into(),
                     ..Text::default()
                 })

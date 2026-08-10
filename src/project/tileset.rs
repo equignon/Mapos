@@ -1,6 +1,8 @@
+use std::collections::{BTreeSet, HashMap};
 use rayon::prelude::*;
 use std::fs;
 use std::path::PathBuf;
+use iced::Color;
 use image::{ImageBuffer, RgbaImage, imageops};
 use crate::project::{MapsData};
 use crate::project::xml::{LamellaXML, XmlData, Tile};
@@ -136,7 +138,15 @@ fn create_lamella_sites(
     let theta = 5.0614622876346083f32.to_radians();
     let(sin_t, cos_t) = theta.sin_cos();
 
+    let angle_palette = angle_palette(lamella_xml)?;
+
     for lamella in lamella_xml {
+        // Determine lamella milling angle
+
+        let angle = (lamella.angle * 100.0).floor() as u32;
+
+        let color = angle_palette.get(&angle).copied();
+
         // Calculate relative position to the center of the image
 
         let l_x = lamella.lamella_position.x * cos_t - lamella.lamella_position.y * sin_t;
@@ -161,17 +171,55 @@ fn create_lamella_sites(
         x_relative = x_relative / scale_x;
         y_relative = y_relative / scale_y;
 
-/*        let x_final = x_relative * cos_t - y_relative * sin_t;
-        let y_final = x_relative * sin_t + y_relative * cos_t;*/
-
         lamellae.push(LamellaSite::new(
             lamella.lamella_name.clone(),
             Position::new(x_relative, y_relative),
-            lamella.angle,
+            color,
+            angle as f32,
             lamella.lamella_status.clone(),
             None,
         ))
     }
 
     Ok(lamellae)
+}
+
+fn angle_palette(xml: &Vec<LamellaXML>) -> Result<HashMap<u32, Color>, Box<dyn std::error::Error>> {
+    let mut angle_palette: HashMap<u32, Color> = HashMap::new();
+
+    let premade = vec![
+        Color::from_rgb8(0, 255, 255),
+        Color::from_rgb8(0, 0, 255),
+        Color::from_rgb8(255, 0, 255),
+        Color::from_rgb8(255, 0, 0),
+        Color::from_rgb8(255, 255, 0),
+        Color::from_rgb8(0, 255, 0),
+    ];
+
+    let angles = xml
+        .iter()
+        .map(|l| (l.angle * 100.0).floor() as u32)
+        .collect::<BTreeSet<_>>();
+
+    // Assign one color from a premade palette to each angle if less than 7 different angles are present.
+    // Else it generates random colors
+    if angles.len() <= 6 {
+        let mut i = 0;
+
+        for angle in angles {
+            angle_palette.insert(angle, premade[i]);
+
+            i += 1;
+        }
+    } else {
+        for angle in angles {
+            angle_palette.insert(angle, Color::from_rgb8(
+                rand::random_range(0..255),
+                rand::random_range(0..255),
+                rand::random_range(0..255))
+            );
+        }
+    }
+
+    Ok(angle_palette)
 }

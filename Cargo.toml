@@ -10,3 +10,4 @@ quick-xml = { version = "0.41.0", features = ["serialize"] }
 rfd = "0.17.2"
 serde = "1.0.229"
 rayon = "1"
+rand = "0.10.2"

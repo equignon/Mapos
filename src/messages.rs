@@ -3,7 +3,7 @@
 #[derive(Clone)]
 pub(crate) enum Message {
     LoadProject,
-    DeleteProject,
+    DeleteGrid,
     GridSelected(String),
     ChangeMap,
     FlipMap,

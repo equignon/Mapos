@@ -10,11 +10,11 @@ impl MaposApp {
     pub fn update(&mut self, message: Message) -> Task <Message> {
         match message {
             Message::LoadProject => self.load_project(),
+            Message::DeleteGrid => self.delete_grid(),
             Message::GridSelected(name) => self.selected_grid(name),
             Message::ChangeMap => self.change_map(),
             Message::FlipMap => self.flip_map(),
             Message::RotationChanged(rotation) => self.change_rotation(rotation),
-            _ => Task::none(),
         }
     }
 
@@ -40,6 +40,17 @@ impl MaposApp {
         }
     }
 
+    fn delete_grid(&mut self) -> Task<Message> {
+        if let Some(grid) = self.selected_grid.take() {
+            self.app_maps.maps.remove(&grid);
+        }
+
+        let keys: Vec<String> = self.app_maps.maps.keys().cloned().collect();
+        self.grids = combo_box::State::new(keys);
+
+        Task::done(Message::ChangeMap)
+    }
+
     fn selected_grid(&mut self, name: String) -> Task<Message> {
         // Change selected grid if value changes
 
@@ -54,9 +65,18 @@ impl MaposApp {
 
     fn change_map(&mut self) -> Task<Message> {
         // Update the displayed map
-        let key = self.selected_grid.as_ref().unwrap();
 
-        let grid = self.app_maps.maps.get(key).unwrap();
+        let Some(key) = self.selected_grid.as_ref() else {
+            self.handle = None;
+            self.img_size = (0.0, 0.0);
+            return Task::none();
+        };
+
+        let Some(grid) = self.app_maps.maps.get(key) else {
+            self.handle = None;
+            self.img_size = (0.0, 0.0);
+            return Task::none();
+        };
 
         self.img_size = (grid.map_size.0, grid.map_size.1);
 

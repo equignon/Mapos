@@ -11,7 +11,7 @@ impl MaposApp {
 
         let load_image = button("Load").on_press(Message::LoadProject);
 
-        let delete_image = button("Delete").on_press(Message::DeleteProject);
+        let delete_image = button("Delete").on_press(Message::DeleteGrid);
 
         let grid_select = ComboBox::new(
             &self.grids,

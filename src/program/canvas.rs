@@ -113,7 +113,7 @@ impl<'a> Program<Message> for ImageCanvas<'a> {
                 );
             });
         }
-        vec!{frame.into_geometry()}
+        vec![frame.into_geometry()]
     }
 }
 
@@ -138,14 +138,14 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
             self.flipped,
         );
 
-        if self.lamellae.is_some() {
-            for lamella in self.lamellae.unwrap() {
+        if let Some(lamellae) = self.lamellae {
+            for lamella in lamellae {
                 let p = viewport.image_to_screen(Point::new(
                     -lamella.position.x,
                     lamella.position.y,
                 ));
 
-                match lamella.status.clone() {
+                match lamella.status {
                     LamellaStatus::Success | LamellaStatus::InProgress => {
                         frame.stroke(
                             &Path::circle(p,8.0),
@@ -185,7 +185,6 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
                     _ => {},
                 }
             }
-
             self.draw_legend(&mut frame, self.lamellae.unwrap());
         }
 
@@ -239,8 +238,8 @@ impl Viewport {
         let scaled = Vector { x: point.x * self.scale, y: point.y * self.scale };
 
         // Stitched image is built with a rotation of 0 degree but all data within a Maps project
-        // are stored with a rotation of -5 degrees. Thus, it needs to be taken in account when placing
-        // lamella sites.
+        // are stored with a rotation of 5 degrees. Thus, it needs to be taken in account when placing
+        // lamella sites. If image has been flipped, it needs to be rotated by -5 degrees.
 
         if self.flipped {
             let rotated = rotate_vector(scaled, (self.rotation - 5.0).to_radians());
@@ -273,7 +272,7 @@ impl<'a> OverlayCanvas<'a> {
             frame.fill_rectangle(
                 Point::new(20.0, y),
                 Size::new(20.0, 20.0),
-                color.unwrap(),
+                color.unwrap_or(Color::BLACK),
             );
 
             frame.fill_text(Text {

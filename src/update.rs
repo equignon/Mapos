@@ -26,7 +26,9 @@ impl MaposApp {
                 match self.app_maps.add_project(xml_data) {
                     Ok(()) => {
                         // Update combo-box state
-                        self.grids = combo_box::State::new(self.app_maps.maps.keys().cloned().collect());
+                        let mut keys: Vec<String> = self.app_maps.maps.keys().cloned().collect();
+                        keys.sort();
+                        self.grids = combo_box::State::new(keys);
                     },
                     Err(e) => {
                         println!("Error adding project {:?}", e);
@@ -48,7 +50,8 @@ impl MaposApp {
         if let Some(grid) = self.selected_grid.take() {
             self.app_maps.delete_grid(&grid);
 
-            let keys: Vec<String> = self.app_maps.maps.keys().cloned().collect();
+            let mut keys: Vec<String> = self.app_maps.maps.keys().cloned().collect();
+            keys.sort();
             self.grids = combo_box::State::new(keys);
         }
 

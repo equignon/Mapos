@@ -42,78 +42,82 @@ pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn
 fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>, scan_resolution: &(u32, u32), overlap: &(u32, u32)) -> Result<((f32, f32), RgbaImage), Box<dyn std::error::Error>> {
     // Get the path to the correct tile set
 
-    let tileset_dir = get_tileset_folder(&root.join("LayersData").join(grid_name)).unwrap();
+    if let Some(tileset_dir) = get_tileset_folder(&root.join("LayersData").join(grid_name)) {
+        // Determine stitched map structure
 
-    // Determine stitched map structure
+        if tiles.is_empty() {
+            return Err(format!("No tiles found for {}", grid_name).into());
+        }
 
-    let max_row = tiles.iter().map(|t| t.row).max().unwrap();
-    let max_col = tiles.iter().map(|t| t.column).max().unwrap();
+        let max_row = tiles.iter().map(|t| t.row).max().unwrap();
+        let max_col = tiles.iter().map(|t| t.column).max().unwrap();
 
-    let tile_width = scan_resolution.0 as f32;
-    let tile_height = scan_resolution.1 as f32;
+        let tile_width = scan_resolution.0 as f32;
+        let tile_height = scan_resolution.1 as f32;
 
-    let overlap_x = tile_width * (overlap.0 as f32 / 100.0);
-    let overlap_y = tile_height * (overlap.1 as f32 / 100.0);
+        let overlap_x = tile_width * (overlap.0 as f32 / 100.0);
+        let overlap_y = tile_height * (overlap.1 as f32 / 100.0);
 
-    let step_x = tile_width - overlap_x;
-    let step_y = tile_height - overlap_y;
+        let step_x = tile_width - overlap_x;
+        let step_y = tile_height - overlap_y;
 
-    // Scale down dimensions
+        // Scale down dimensions
 
-    // Of note: if the final image is too big, it will introduce graphic glitch when rotation it.
-    // Keeping max size of 2048*2048 seems to be reliable.
-    let canvas_width_full = tile_width + max_col as f32 * step_y;
-    let canvas_height_full = tile_height + max_row as f32 * step_x;
+        // Of note: if the final image is too big, it will introduce graphic glitch when rotation it.
+        // Keeping max size of 2048*2048 seems to be reliable.
+        let canvas_width_full = tile_width + max_col as f32 * step_x;
+        let canvas_height_full = tile_height + max_row as f32 * step_y;
 
-    let scale_x = (canvas_width_full / 2048.0).ceil();
-    let scale_y = (canvas_height_full / 2048.0).ceil();
+        let scale_x = (canvas_width_full / 2048.0).ceil();
+        let scale_y = (canvas_height_full / 2048.0).ceil();
 
-    let scale = scale_x.max(scale_y).max(1.0);
+        let scale = scale_x.max(scale_y).max(1.0);
 
-    let tile_height_scaled = (tile_height / scale) as u32;
-    let tile_width_scaled = (tile_width / scale) as u32;
+        let tile_height_scaled = (tile_height / scale) as u32;
+        let tile_width_scaled = (tile_width / scale) as u32;
 
-    let step_x_scaled = step_x / scale;
-    let step_y_scaled = step_y / scale;
+        let step_x_scaled = step_x / scale;
+        let step_y_scaled = step_y / scale;
 
-    let canvas_width = (tile_width_scaled as f32 + max_col as f32 * step_x_scaled) as u32;
-    let canvas_height = (tile_height_scaled as f32 + max_row as f32 * step_y_scaled) as u32;
+        let canvas_width = (tile_width_scaled as f32 + max_col as f32 * step_x_scaled) as u32;
+        let canvas_height = (tile_height_scaled as f32 + max_row as f32 * step_y_scaled) as u32;
 
-    // Use multithreading to decode and downsize the different tiles
+        // Use multithreading to decode and downsize the different tiles
 
-    let placed_tiles: Vec<(u32, u32, RgbaImage)> = tiles
-        .par_iter()
-        .filter_map(|tile| {
-            let tile_path = tileset_dir.join(&tile.filename);
-            match image::open(&tile_path) {
-                Ok(img) => {
-                    let img = img.to_rgba8();
-                    let img = imageops::resize(
-                        &img,
-                        tile_width_scaled,
-                        tile_height_scaled,
-                        imageops::FilterType::Triangle,
-                    );
-                    let x = (tile.column as f32 * step_x_scaled) as u32;
-                    let y = (tile.row as f32 * step_y_scaled) as u32;
-                    Some((x, y, img))
+        let placed_tiles: Vec<(u32, u32, RgbaImage)> = tiles
+            .par_iter()
+            .filter_map(|tile| {
+                let tile_path = tileset_dir.join(&tile.filename);
+                match image::open(&tile_path) {
+                    Ok(img) => {
+                        let img = img.to_rgba8();
+                        let img = imageops::resize(
+                            &img,
+                            tile_width_scaled,
+                            tile_height_scaled,
+                            imageops::FilterType::Triangle,
+                        );
+                        let x = (tile.column as f32 * step_x_scaled) as u32;
+                        let y = (tile.row as f32 * step_y_scaled) as u32;
+                        Some((x, y, img))
+                    }
+                    Err(_e) => {
+                        None
+                    }
                 }
-                Err(_e) => {
-                    None
-                }
-            }
-        })
-        .collect();
+            })
+            .collect();
 
-    let mut stitched_map: RgbaImage = ImageBuffer::new(canvas_width, canvas_height);
+        let mut stitched_map: RgbaImage = ImageBuffer::new(canvas_width, canvas_height);
 
-    for (x, y, img) in &placed_tiles {
-        imageops::replace(&mut stitched_map, img, *x as i64, *y as i64);
-    }
+        for (x, y, img) in &placed_tiles {
+            imageops::replace(&mut stitched_map, img, *x as i64, *y as i64);
+        }
 
-    let map_size = (canvas_width as f32, canvas_height as f32);
+        let map_size = (canvas_width as f32, canvas_height as f32);
 
-    Ok((map_size, stitched_map))
+        Ok((map_size, stitched_map))
+    } else { Ok(((0.0, 0.0), Default::default())) }
 }
 
 fn get_tileset_folder(grid_directory: &PathBuf) -> Option<PathBuf> {
@@ -170,6 +174,10 @@ fn create_lamella_sites(
 
         // Convert from meters to pixels
 
+        if *pixel_size <= 0.0 {
+            return Err(format!("Invalid pixel size {}", pixel_size).into());
+        }
+
         x_relative = x_relative / pixel_size;
         y_relative = y_relative / pixel_size;
 
@@ -212,19 +220,15 @@ fn angle_palette(xml: &Vec<LamellaXML>) -> Result<HashMap<u32, Color>, Box<dyn s
     // Assign one color from a premade palette to each angle if less than 7 different angles are present.
     // Else it generates random colors
     if angles.len() <= 6 {
-        let mut i = 0;
-
-        for angle in angles {
+        for (i, angle) in angles.into_iter().enumerate() {
             angle_palette.insert(angle, premade[i]);
-
-            i += 1;
         }
     } else {
         for angle in angles {
             angle_palette.insert(angle, Color::from_rgb8(
-                rand::random_range(0..255),
-                rand::random_range(0..255),
-                rand::random_range(0..255))
+                rand::random_range(0..=255),
+                rand::random_range(0..=255),
+                rand::random_range(0..=255))
             );
         }
     }

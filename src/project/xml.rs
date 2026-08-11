@@ -193,6 +193,7 @@ struct ImageParameters {
 
 //======================================== Return struct =========================================//
 
+// TODO collect warnings instead of silencing them
 pub struct XmlData {
     pub project_name: String,
     pub grids_data: Vec<GridXML>,
@@ -345,11 +346,16 @@ fn parse_tile_layer(grid_xml: &mut GridXML, layer: &Layer) -> Result<(), Box<dyn
     if let Some(tile_group) = &layer.tiles {
         for tile in &tile_group.tiles {
             if tile.acquired {
-                grid_xml.tiles.push(Tile {
-                    column: tile.column,
-                    row: tile.row,
-                    filename: tile.tile_records.as_ref().unwrap().record.filename.clone(),
-                })
+                match &tile.tile_records {
+                    Some(tile_records) => {
+                        grid_xml.tiles.push(Tile {
+                            column: tile.column,
+                            row: tile.row,
+                            filename: tile_records.record.filename.clone(),
+                        })
+                    },
+                    None => { println!("No tile records found: {:?}", tile.tile_records); },
+                }
             }
         }
     }
@@ -370,7 +376,7 @@ fn parse_annotation_layer(path: &PathBuf, grid_xml: &mut GridXML, layer: &Layer)
     }
 
     if let Some(stage) = &layer.stage_position {
-        let (x, y, _r) = stage.get_coord();
+        let (x, y, _) = stage.get_coord();
 
         lamella_xml.lamella_position = Position { x, y };
     };

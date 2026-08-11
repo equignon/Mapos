@@ -21,32 +21,36 @@ impl MaposApp {
     fn load_project(&mut self) -> Task<Message> {
         // Load project when clicking on corresponding button
 
-        // Get data from XML files
-        let xml_data = MapsData::load_project().expect("Error during project loading");
+        match MapsData::load_project() {
+            Ok(Some(xml_data)) => {
+                match self.app_maps.add_project(xml_data) {
+                    Ok(()) => {
+                        // Update combo-box state
+                        self.grids = combo_box::State::new(self.app_maps.maps.keys().cloned().collect());
+                    },
+                    Err(e) => {
+                        println!("Error adding project {:?}", e);
+                    }
+                }
+            },
+            Ok(None) => {},
+            Err(e) => {
+                println!("Error during project loading: {:?}", e);
+            }
+        };
 
-        // Generate maps
-
-        if xml_data.is_some() {
-            self.app_maps.add_project(xml_data.unwrap()).expect("Error during project creation");
-
-            // Update the app state
-
-            let keys: Vec<String> = self.app_maps.maps.keys().cloned().collect();
-            self.grids = combo_box::State::new(keys);
-
-            Task::none()
-        } else {
-            Task::none()
-        }
+        Task::none()
     }
 
     fn delete_grid(&mut self) -> Task<Message> {
-        if let Some(grid) = self.selected_grid.take() {
-            self.app_maps.maps.remove(&grid);
-        }
+        // Delete current grid from dataset
 
-        let keys: Vec<String> = self.app_maps.maps.keys().cloned().collect();
-        self.grids = combo_box::State::new(keys);
+        if let Some(grid) = self.selected_grid.take() {
+            self.app_maps.delete_grid(&grid);
+
+            let keys: Vec<String> = self.app_maps.maps.keys().cloned().collect();
+            self.grids = combo_box::State::new(keys);
+        }
 
         Task::done(Message::ChangeMap)
     }
@@ -91,27 +95,24 @@ impl MaposApp {
 
     fn flip_map(&mut self) -> Task<Message> {
         // Flip both map and lamella sites on the X axis
-        if self.selected_grid.is_some() {
-            let key = self.selected_grid.as_ref().unwrap();
-            let map = self.app_maps.maps.get_mut(key).unwrap();
 
-            imageops::flip_horizontal_in_place(&mut map.stitched_map);
+        if let Some(key) = self.selected_grid.as_ref() {
+            let map = self.app_maps.maps.get_mut(key);
 
-            for lamella in map.lamellae.iter_mut() {
-                lamella.position.x *= -1.0;
+            if let Some(grid) = map {
+                imageops::flip_horizontal_in_place(&mut grid.stitched_map);
+
+                for lamella in grid.lamellae.iter_mut() {
+                    lamella.position.x *= -1.0;
+                }
+
+                self.flipped = !self.flipped;
+
+                return Task::done(Message::ChangeMap);
             }
-
-            // Track the flipped status of the canvas to use the right rotation for lamella positioning
-            if self.flipped {
-                self.flipped = false;
-            } else {
-                self.flipped = true;
-            }
-
-            Task::done(Message::ChangeMap)
-        } else {
-            Task::none()
         }
+
+        Task::none()
     }
 
     fn change_rotation(&mut self, rotation: f32) -> Task<Message> {

@@ -1,6 +1,6 @@
 //===================================== Application messages =====================================//
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) enum Message {
     LoadProject,
     DeleteGrid,

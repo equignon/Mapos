@@ -5,7 +5,7 @@ mod messages;
 mod update;
 mod view;
 
-use iced::widget::{combo_box};
+use iced::widget::combo_box;
 use iced::widget::image as iced_image;
 use messages::Message;
 use crate::project::MapsData;
@@ -27,11 +27,9 @@ struct MaposApp {
 
 impl MaposApp {
     fn new() -> Self {
-        let keys: Vec<String> = Vec::new();
-
         Self {
             app_maps: MapsData::new(),
-            grids: combo_box::State::new(keys),
+            grids: combo_box::State::new(Vec::new()),
             selected_grid: None,
             handle: None,
             img_size: (0.0, 0.0),
@@ -46,5 +44,7 @@ impl Default for MaposApp {
 }
 
 fn main() -> iced::Result {
-    iced::application(MaposApp::default, MaposApp::update, MaposApp::view).run()
+    iced::application(MaposApp::default, MaposApp::update, MaposApp::view)
+        .title("Mapos")
+        .run()
 }

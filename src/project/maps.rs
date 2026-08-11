@@ -34,6 +34,8 @@ impl MapsData {
     pub(crate) fn add_grid(&mut self, key: String, grid: GridData) {
         self.maps.insert(key, grid);
     }
+
+    pub(crate) fn delete_grid(&mut self, key: &str) -> Option<GridData> { self.maps.remove(key) }
 }
 
 impl GridData {
@@ -93,9 +95,4 @@ impl MapsData {
     pub fn add_project(&mut self, xml_data: XmlData) -> Result<(), Box<dyn std::error::Error>> {
         create_map(self, &xml_data)
     }
-
-/*    pub fn delete_project(&mut self, project: String) -> Result<(), Box<dyn std::error::Error>> {
-
-        Ok(())
-    }*/
 }

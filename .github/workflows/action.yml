@@ -47,11 +47,11 @@ jobs:
             target: x86_64-pc-windows-msvc
 
           - os-name: macOS-x86_64
-            runs-on: macos-13
+            runs-on: macos-15-intel
             target: x86_64-apple-darwin
 
           - os-name: macOS-arm64
-            runs-on: macos-latest
+            runs-on: macos-15
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.platform.runs-on }}
     steps:

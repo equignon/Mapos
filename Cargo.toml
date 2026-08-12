@@ -9,6 +9,6 @@ iced_graphics = { version = "0.14.0", features = ["geometry"] }
 image = "0.25.10"
 quick-xml = { version = "0.41.0", features = ["serialize"] }
 rfd = "0.17.2"
-serde = "1.0.229"
+serde = { version = "1.0.229", features = ["derive"] }
 rayon = "1"
 rand = "0.10.2"

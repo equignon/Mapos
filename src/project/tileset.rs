@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use iced::Color;
 use image::{ImageBuffer, RgbaImage, imageops};
 use crate::project::{MapsData};
-use crate::project::xml::{LamellaXML, XmlData, Tile};
+use crate::project::xml::{LamellaXML, XmlData, Tile, LamellaStatus};
 use super::maps::{GridData, LamellaSite, Position};
 
 pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn std::error::Error>> {
@@ -101,7 +101,8 @@ fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>, scan_resolu
                         let y = (tile.row as f32 * step_y_scaled) as u32;
                         Some((x, y, img))
                     }
-                    Err(_e) => {
+                    Err(e) => {
+                        println!("Error: {} while loading image: {}", e, tile_path.display());
                         None
                     }
                 }
@@ -117,7 +118,10 @@ fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>, scan_resolu
         let map_size = (canvas_width as f32, canvas_height as f32);
 
         Ok((map_size, stitched_map))
-    } else { Ok(((0.0, 0.0), Default::default())) }
+    } else {
+        println!("No tiles found for {}", grid_name);
+        Ok(((0.0, 0.0), Default::default()))
+    }
 }
 
 fn get_tileset_folder(grid_directory: &PathBuf) -> Option<PathBuf> {
@@ -127,15 +131,19 @@ fn get_tileset_folder(grid_directory: &PathBuf) -> Option<PathBuf> {
         .ok()?
         .filter_map(Result::ok)
         .find_map(|e| {
+            // Iterate over folders within LayersData/*grid_name*
+
             let name = e.file_name();
             let name = name.to_string_lossy();
 
             // Handle the names being either "Tile Set" or "Tile Set ([0-9])"
-            if name == "Tile Set" || (name.starts_with("Tile Set") && name.ends_with(")")) {
-                Some(e.path())
-            } else {
-                None
-            }
+            // Check if either "Tile Set" for the first layer or "Tile Set (" for the other ones
+            let is_tile_set = name == "Tile Set" || name.starts_with("Tile Set (");
+
+            // Check if it is the (stitched) folder
+            let is_stitched = name.contains("(stitched)");
+
+            (is_tile_set && !is_stitched).then(|| e.path())
         })
 }
 
@@ -204,8 +212,8 @@ fn angle_palette(xml: &Vec<LamellaXML>) -> Result<HashMap<u32, Color>, Box<dyn s
     let mut angle_palette: HashMap<u32, Color> = HashMap::new();
 
     let premade = vec![
-        Color::from_rgb8(0, 255, 255),
-        Color::from_rgb8(0, 0, 255),
+        Color::from_rgb8(0, 128, 255),
+        Color::from_rgb8(127, 0, 255),
         Color::from_rgb8(255, 0, 255),
         Color::from_rgb8(255, 0, 0),
         Color::from_rgb8(255, 255, 0),
@@ -214,6 +222,9 @@ fn angle_palette(xml: &Vec<LamellaXML>) -> Result<HashMap<u32, Color>, Box<dyn s
 
     let angles = xml
         .iter()
+        .filter(|l| {
+            matches!(l.lamella_status, LamellaStatus::Success | LamellaStatus::InProgress)
+        })
         .map(|l| (l.angle * 100.0).floor() as u32)
         .collect::<BTreeSet<_>>();
 

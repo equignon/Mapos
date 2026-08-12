@@ -14,6 +14,7 @@ impl MaposApp {
             Message::GridSelected(name) => self.selected_grid(name),
             Message::ChangeMap => self.change_map(),
             Message::FlipMap => self.flip_map(),
+            Message::FlipLamellae => self.flip_lamellae(),
             Message::RotationChanged(rotation) => self.change_rotation(rotation),
         }
     }
@@ -110,6 +111,25 @@ impl MaposApp {
                 }
 
                 self.flipped = !self.flipped;
+
+                return Task::done(Message::ChangeMap);
+            }
+        }
+
+        Task::none()
+    }
+
+    fn flip_lamellae(&mut self) -> Task<Message> {
+        // Flip lamellae positions if for instance the map is made with a 180 scan rotation
+
+        if let Some(key) = self.selected_grid.as_ref() {
+            let map = self.app_maps.maps.get_mut(key);
+
+            if let Some(grid) = map {
+                for lamella in grid.lamellae.iter_mut() {
+                    lamella.position.x *= -1.0;
+                    lamella.position.y *= -1.0;
+                }
 
                 return Task::done(Message::ChangeMap);
             }

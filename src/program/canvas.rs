@@ -263,6 +263,9 @@ impl<'a> OverlayCanvas<'a> {
     fn draw_legend(&self, frame: &mut canvas::Frame, lamellae:&Vec<LamellaSite>) {
         let color_palette = lamellae
             .iter()
+            .filter(|l|
+                matches!(l.status, LamellaStatus::Success | LamellaStatus::InProgress)
+            )
             .map(|l| (l.angle as u32, l.color))
             .collect::<BTreeMap<_, _>>();
 
@@ -289,8 +292,8 @@ impl<'a> OverlayCanvas<'a> {
 
     fn draw_lamella_label(&self, frame: &mut canvas::Frame, lamella: &LamellaSite, p: Point) {
         frame.fill_text( Text {
-            content: lamella.name.clone(),
-            position: Point::new(p.x + 10.0, p.y - 8.0),
+            content: format!("{} - {}°", lamella.name, lamella.angle),
+            position: Point::new(p.x + 15.0, p.y - 10.5),
             color: lamella.color.unwrap_or(Color::BLACK),
             size: 16.0.into(),
             ..Text::default()

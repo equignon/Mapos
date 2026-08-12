@@ -20,12 +20,14 @@ impl MaposApp {
             Message::GridSelected,
         );
 
-        let flip_map = button("Flip").on_press(Message::FlipMap);
+        let flip_map = button("Flip grid").on_press(Message::FlipMap);
+        
+        let flip_lamellae = button("Flip lamellae").on_press(Message::FlipLamellae);
 
         let rotation_slider = slider(-180.0..=180.0, self.rotation, Message::RotationChanged);
 
         let toolbar = container(
-            row![load_image, delete_image, grid_select, flip_map, rotation_slider].spacing(10)
+            row![load_image, delete_image, grid_select, flip_map, flip_lamellae, rotation_slider].spacing(10)
         ).style(|_| containers::toolbar());
 
         /*--------------------------------------- Canvas -----------------------------------------*/

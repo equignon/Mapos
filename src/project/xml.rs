@@ -200,6 +200,7 @@ pub struct XmlData {
     pub root_path: PathBuf,
 }
 
+#[derive(Debug)]
 pub struct GridXML {
     pub grid_name: String,
     pub grid_position: Position,
@@ -212,6 +213,7 @@ pub struct GridXML {
     pub overlap: (u32, u32),
 }
 
+#[derive(Debug)]
 pub struct LamellaXML {
     pub lamella_name: String,
     pub lamella_position: Position,
@@ -224,6 +226,8 @@ pub struct Position {
     pub x: f32,
     pub y: f32,
 }
+
+#[derive(Debug)]
 pub struct Tile {
     pub column: u32,
     pub row: u32,
@@ -305,8 +309,18 @@ fn extract_parsed_data(path: PathBuf, xml: PerseusProject) -> Result<XmlData, Bo
         // Parse TileLayer (for stitched map) and AnnotationLayer (for lamellae metadata files)
         for layer in grid.layers.anytype {
             match layer.kind {
-                LayerType::TileLayer => parse_tile_layer(&mut grid_xml, &layer)?,
-                LayerType::AnnotationLayer => parse_annotation_layer(&path, &mut grid_xml, &layer)?,
+                LayerType::TileLayer => {
+                    match parse_tile_layer(&mut grid_xml, &layer) {
+                        Ok(_) => {},
+                        Err(e) => { println!("Error parsing TileLayer: {}", e); return Err(Box::from(e)); }
+                    }
+                },
+                LayerType::AnnotationLayer => {
+                    match parse_annotation_layer(&path, &mut grid_xml, &layer) {
+                        Ok(_) => {},
+                        Err(e) => { println!("Error parsing AnnotationLayer: {}", e); return Err(Box::from(e)); }
+                    }
+                },
                 _ => {},
             }
         }

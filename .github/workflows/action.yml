@@ -1,5 +1,3 @@
-# Based on https://github.com/houseabsolute/actions-rust-cross
-
 name: Rust
 on:
   push:
@@ -7,9 +5,6 @@ on:
     tags: [ "v*" ]
   pull_request:
     branches: [ "main" ]
-
-env:
-  CARGO_TERM_COLOR: always
 
 jobs:
   build:
@@ -25,10 +20,14 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
     
+    - name: Formatting
+      run: cargo fmt --all -- --check
+    - name: Clippy
+      run: cargo clippy --all-targets --all-features -- -D warnings
     - name: Build
-      run: cargo build --verbose
+      run: cargo build --locked --verbose
     - name: Run tests
-      run: cargo test --verbose
+      run: cargo test --locked --verbose
 
   release:
     name: Release - ${{ matrix.platform.os-name }}
@@ -48,7 +47,7 @@ jobs:
             target: x86_64-pc-windows-msvc
 
           - os-name: macOS-x86_64
-            runs-on: macOS-latest
+            runs-on: macos-13
             target: x86_64-apple-darwin
 
           - os-name: macOS-arm64
@@ -59,14 +58,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
       - name: Build binary
-        uses: ./.github/actions/rust-cross
+        uses: houseabsolute/actions-rust-cross@v1
         with:
           command: build
           target: ${{ matrix.platform.target }}
           args: "--locked --release"
           strip: true
       - name: Publish artifacts and release
-        uses: ./.github/actions/rust-release
+        uses: houseabsolute/actions-rust-release@v0
         with:
           executable-name: mapos
           target: ${{ matrix.platform.target }}

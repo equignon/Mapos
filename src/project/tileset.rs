@@ -1,14 +1,17 @@
-use std::collections::{BTreeSet, HashMap};
-use rayon::prelude::*;
-use std::fs;
-use std::path::PathBuf;
+use super::maps::{GridData, LamellaSite, Position};
+use crate::project::MapsData;
+use crate::project::xml::{LamellaStatus, LamellaXML, Tile, XmlData};
 use iced::Color;
 use image::{ImageBuffer, RgbaImage, imageops};
-use crate::project::{MapsData};
-use crate::project::xml::{LamellaXML, XmlData, Tile, LamellaStatus};
-use super::maps::{GridData, LamellaSite, Position};
+use rayon::prelude::*;
+use std::collections::{BTreeSet, HashMap};
+use std::fs;
+use std::path::{Path, PathBuf};
 
-pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn std::error::Error>> {
+pub fn create_map(
+    maps: &mut MapsData,
+    xml_data: &XmlData,
+) -> Result<(), Box<dyn std::error::Error>> {
     // Common values for all grids in project
     let project_name = &xml_data.project_name;
     let root = &xml_data.root_path;
@@ -22,7 +25,7 @@ pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn
             &grid_data.grid_name,
             &grid_data.tiles,
             &grid_data.scan_resolution,
-            &grid_data.overlap
+            &grid_data.overlap,
         )?;
 
         let lamellae = create_lamella_sites(
@@ -39,7 +42,13 @@ pub fn create_map(maps: &mut MapsData, xml_data: &XmlData) -> Result<(), Box<dyn
     Ok(())
 }
 
-fn stitch_map(root: &PathBuf, grid_name: &String, tiles: &Vec<Tile>, scan_resolution: &(u32, u32), overlap: &(u32, u32)) -> Result<((f32, f32), RgbaImage), Box<dyn std::error::Error>> {
+fn stitch_map(
+    root: &Path,
+    grid_name: &String,
+    tiles: &Vec<Tile>,
+    scan_resolution: &(u32, u32),
+    overlap: &(u32, u32),
+) -> Result<((f32, f32), RgbaImage), Box<dyn std::error::Error>> {
     // Get the path to the correct tile set
 
     if let Some(tileset_dir) = get_tileset_folder(&root.join("LayersData").join(grid_name)) {
@@ -153,12 +162,12 @@ fn create_lamella_sites(
     lamella_xml: &Vec<LamellaXML>,
     stitched_map_size: &(f32, f32),
     real_size: &(f32, f32),
-    rotation: &f32
+    rotation: &f32,
 ) -> Result<Vec<LamellaSite>, Box<dyn std::error::Error>> {
     let mut lamellae: Vec<LamellaSite> = Vec::new();
 
     let theta = rotation.to_radians();
-    let(sin_t, cos_t) = theta.sin_cos();
+    let (sin_t, cos_t) = theta.sin_cos();
 
     let angle_palette = angle_palette(lamella_xml)?;
 
@@ -186,16 +195,16 @@ fn create_lamella_sites(
             return Err(format!("Invalid pixel size {}", pixel_size).into());
         }
 
-        x_relative = x_relative / pixel_size;
-        y_relative = y_relative / pixel_size;
+        x_relative /= pixel_size;
+        y_relative /= pixel_size;
 
         // Account for image scaling between original image size and stitched map
 
         let scale_x = real_size.0 / stitched_map_size.0;
         let scale_y = real_size.1 / stitched_map_size.1;
 
-        x_relative = x_relative / scale_x;
-        y_relative = y_relative / scale_y;
+        x_relative /= scale_x;
+        y_relative /= scale_y;
 
         lamellae.push(LamellaSite::new(
             lamella.lamella_name.clone(),
@@ -208,10 +217,10 @@ fn create_lamella_sites(
     Ok(lamellae)
 }
 
-fn angle_palette(xml: &Vec<LamellaXML>) -> Result<HashMap<u32, Color>, Box<dyn std::error::Error>> {
+fn angle_palette(xml: &[LamellaXML]) -> Result<HashMap<u32, Color>, Box<dyn std::error::Error>> {
     let mut angle_palette: HashMap<u32, Color> = HashMap::new();
 
-    let premade = vec![
+    let premade = [
         Color::from_rgb8(0, 128, 255),
         Color::from_rgb8(127, 0, 255),
         Color::from_rgb8(255, 0, 255),
@@ -223,7 +232,10 @@ fn angle_palette(xml: &Vec<LamellaXML>) -> Result<HashMap<u32, Color>, Box<dyn s
     let angles = xml
         .iter()
         .filter(|l| {
-            matches!(l.lamella_status, LamellaStatus::Success | LamellaStatus::InProgress)
+            matches!(
+                l.lamella_status,
+                LamellaStatus::Success | LamellaStatus::InProgress
+            )
         })
         .map(|l| (l.angle * 100.0).floor() as u32)
         .collect::<BTreeSet<_>>();
@@ -236,10 +248,13 @@ fn angle_palette(xml: &Vec<LamellaXML>) -> Result<HashMap<u32, Color>, Box<dyn s
         }
     } else {
         for angle in angles {
-            angle_palette.insert(angle, Color::from_rgb8(
-                rand::random_range(0..=255),
-                rand::random_range(0..=255),
-                rand::random_range(0..=255))
+            angle_palette.insert(
+                angle,
+                Color::from_rgb8(
+                    rand::random_range(0..=255),
+                    rand::random_range(0..=255),
+                    rand::random_range(0..=255),
+                ),
             );
         }
     }

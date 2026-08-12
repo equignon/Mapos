@@ -1,5 +1,5 @@
 pub(crate) mod maps;
-mod xml;
 mod tileset;
+mod xml;
 
 pub use maps::MapsData;

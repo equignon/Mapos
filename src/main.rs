@@ -1,14 +1,14 @@
-mod styles;
-mod project;
-mod program;
 mod messages;
+mod program;
+mod project;
+mod styles;
 mod update;
 mod view;
 
+use crate::project::MapsData;
 use iced::widget::combo_box;
 use iced::widget::image as iced_image;
 use messages::Message;
-use crate::project::MapsData;
 
 //======================================= Application state ======================================//
 struct MaposApp {
@@ -40,7 +40,9 @@ impl MaposApp {
 }
 
 impl Default for MaposApp {
-    fn default() -> Self {Self::new()}
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 fn main() -> iced::Result {

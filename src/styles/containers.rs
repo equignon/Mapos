@@ -1,5 +1,5 @@
-use iced::{Background, Color, Border};
 use iced::widget::container;
+use iced::{Background, Border, Color};
 
 pub fn toolbar() -> container::Style {
     container::Style {

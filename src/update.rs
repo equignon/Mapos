@@ -1,13 +1,13 @@
-use iced::Task;
-use iced::widget::combo_box;
-use image::imageops;
-use iced::widget::image as iced_image;
 use crate::MaposApp;
 use crate::messages::Message;
 use crate::project::MapsData;
+use iced::Task;
+use iced::widget::combo_box;
+use iced::widget::image as iced_image;
+use image::imageops;
 
 impl MaposApp {
-    pub fn update(&mut self, message: Message) -> Task <Message> {
+    pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::LoadProject => self.load_project(),
             Message::DeleteGrid => self.delete_grid(),
@@ -30,13 +30,13 @@ impl MaposApp {
                         let mut keys: Vec<String> = self.app_maps.maps.keys().cloned().collect();
                         keys.sort();
                         self.grids = combo_box::State::new(keys);
-                    },
+                    }
                     Err(e) => {
                         println!("Error adding project {:?}", e);
                     }
                 }
-            },
-            Ok(None) => {},
+            }
+            Ok(None) => {}
             Err(e) => {
                 println!("Error during project loading: {:?}", e);
             }
@@ -91,7 +91,7 @@ impl MaposApp {
         self.handle = Some(iced_image::Handle::from_rgba(
             grid.map_size.0 as u32,
             grid.map_size.1 as u32,
-            grid.stitched_map.clone().into_raw()
+            grid.stitched_map.clone().into_raw(),
         ));
 
         Task::none()

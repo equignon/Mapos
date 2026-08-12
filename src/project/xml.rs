@@ -1,7 +1,7 @@
-use std::fs;
-use std::path::PathBuf;
-use serde::Deserialize;
 use quick_xml::de::from_str;
+use serde::Deserialize;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 //=================================== MapsProject.xml parsing ====================================//
 
@@ -97,13 +97,13 @@ struct TileData {
     row: u32,
 
     #[serde(rename = "tileImageRecordsList")]
-    tile_records: Option<TileImageRecordsList>
+    tile_records: Option<TileImageRecordsList>,
 }
 
 #[derive(Deserialize, Debug)]
 struct TileImageRecordsList {
     #[serde(rename = "TileImageRecord", default)]
-    record: ImageRecord
+    record: ImageRecord,
 }
 
 #[derive(Deserialize, Debug, Default)]
@@ -154,7 +154,7 @@ struct SiteParameters {
 #[derive(Deserialize, Debug)]
 struct LamellaAngle {
     #[serde(rename = "AT")]
-    angle: Radians
+    angle: Radians,
 }
 
 #[derive(Deserialize, Debug)]
@@ -250,12 +250,10 @@ impl ScanResolution {
 
 impl Layer {
     fn get_overlap(&self) -> (u32, u32) {
-        if let Some(overlap_horizontal) = &self.overlap_horizontal {
-            if let Some(overlap_vertical) = &self.overlap_vertical {
-                return (overlap_horizontal.value, overlap_vertical.value);
-            }
-        };
-        (0, 0)
+        match (&self.overlap_horizontal, &self.overlap_vertical) {
+            (Some(horizontal), Some(vertical)) => (horizontal.value, vertical.value),
+            _ => (0, 0),
+        }
     }
 }
 
@@ -267,7 +265,7 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
 
     // Read XML and parse it
 
-    let xml_data = match fs::read_to_string(&maps_path) {
+    match fs::read_to_string(&maps_path) {
         Ok(xml_path) => match from_str::<PerseusProject>(&xml_path) {
             Ok(xml) => extract_parsed_data(path, xml),
             Err(e) => {
@@ -279,12 +277,13 @@ pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error
             println!("Error reading MapsProject.xml: {}", e);
             Err(Box::from(e))
         }
-    };
-
-    Ok(xml_data?)
+    }
 }
 
-fn extract_parsed_data(path: PathBuf, xml: PerseusProject) -> Result<XmlData, Box<dyn std::error::Error>> {
+fn extract_parsed_data(
+    path: PathBuf,
+    xml: PerseusProject,
+) -> Result<XmlData, Box<dyn std::error::Error>> {
     let mut xml_data = XmlData {
         project_name: xml.project_name,
         grids_data: vec![],
@@ -309,27 +308,33 @@ fn extract_parsed_data(path: PathBuf, xml: PerseusProject) -> Result<XmlData, Bo
         // Parse TileLayer (for stitched map) and AnnotationLayer (for lamellae metadata files)
         for layer in grid.layers.anytype {
             match layer.kind {
-                LayerType::TileLayer => {
-                    match parse_tile_layer(&mut grid_xml, &layer) {
-                        Ok(_) => {},
-                        Err(e) => { println!("Error parsing TileLayer: {}", e); return Err(Box::from(e)); }
+                LayerType::TileLayer => match parse_tile_layer(&mut grid_xml, &layer) {
+                    Ok(_) => {}
+                    Err(e) => {
+                        println!("Error parsing TileLayer: {}", e);
+                        return Err(e);
                     }
                 },
                 LayerType::AnnotationLayer => {
                     match parse_annotation_layer(&path, &mut grid_xml, &layer) {
-                        Ok(_) => {},
-                        Err(e) => { println!("Error parsing AnnotationLayer: {}", e); return Err(Box::from(e)); }
+                        Ok(_) => {}
+                        Err(e) => {
+                            println!("Error parsing AnnotationLayer: {}", e);
+                            return Err(e);
+                        }
                     }
-                },
-                _ => {},
+                }
+                _ => {}
             }
         }
 
         // Parse pyramid.xml to get the real image size
 
         match parse_pyramid(&path, &mut grid_xml) {
-            Ok(_) => {},
-            Err(e) => { println!("Error parsing layer.xml: {}", e) }
+            Ok(_) => {}
+            Err(e) => {
+                println!("Error parsing layer.xml: {}", e)
+            }
         }
 
         xml_data.grids_data.push(grid_xml);
@@ -338,7 +343,10 @@ fn extract_parsed_data(path: PathBuf, xml: PerseusProject) -> Result<XmlData, Bo
     Ok(xml_data)
 }
 
-fn parse_tile_layer(grid_xml: &mut GridXML, layer: &Layer) -> Result<(), Box<dyn std::error::Error>> {
+fn parse_tile_layer(
+    grid_xml: &mut GridXML,
+    layer: &Layer,
+) -> Result<(), Box<dyn std::error::Error>> {
     // Extract stage coordinates of the tileset
     if let Some(stage) = &layer.stage_position {
         let (x, y, r) = stage.get_coord();
@@ -361,14 +369,14 @@ fn parse_tile_layer(grid_xml: &mut GridXML, layer: &Layer) -> Result<(), Box<dyn
         for tile in &tile_group.tiles {
             if tile.acquired {
                 match &tile.tile_records {
-                    Some(tile_records) => {
-                        grid_xml.tiles.push(Tile {
-                            column: tile.column,
-                            row: tile.row,
-                            filename: tile_records.record.filename.clone(),
-                        })
-                    },
-                    None => { println!("No tile records found: {:?}", tile.tile_records); },
+                    Some(tile_records) => grid_xml.tiles.push(Tile {
+                        column: tile.column,
+                        row: tile.row,
+                        filename: tile_records.record.filename.clone(),
+                    }),
+                    None => {
+                        println!("No tile records found: {:?}", tile.tile_records);
+                    }
                 }
             }
         }
@@ -377,7 +385,11 @@ fn parse_tile_layer(grid_xml: &mut GridXML, layer: &Layer) -> Result<(), Box<dyn
     Ok(())
 }
 
-fn parse_annotation_layer(path: &PathBuf, grid_xml: &mut GridXML, layer: &Layer) -> Result<(), Box<dyn std::error::Error>> {
+fn parse_annotation_layer(
+    path: &Path,
+    grid_xml: &mut GridXML,
+    layer: &Layer,
+) -> Result<(), Box<dyn std::error::Error>> {
     let mut lamella_xml = LamellaXML {
         lamella_name: "".to_string(),
         lamella_position: Position { x: 0.0, y: 0.0 },
@@ -395,14 +407,15 @@ fn parse_annotation_layer(path: &PathBuf, grid_xml: &mut GridXML, layer: &Layer)
         lamella_xml.lamella_position = Position { x, y };
     };
 
-    let metadata_path = &path.clone()
+    let metadata_path = &path
+        .to_path_buf()
         .join("MetaData")
         .join(layer.lamella_metadata.clone())
         .join("Cryo.data");
 
     match parse_lamella_metadata(metadata_path, &mut lamella_xml) {
         Ok(()) => (),
-        Err(e) => println!("Error parsing Lamella.xml: {}", e)
+        Err(e) => println!("Error parsing Lamella.xml: {}", e),
     }
 
     grid_xml.lamellae.push(lamella_xml);
@@ -410,71 +423,76 @@ fn parse_annotation_layer(path: &PathBuf, grid_xml: &mut GridXML, layer: &Layer)
     Ok(())
 }
 
-fn parse_lamella_metadata(path: &PathBuf, lamella_xml: &mut LamellaXML) -> Result<(), Box<dyn std::error::Error>> {
+fn parse_lamella_metadata(
+    path: &PathBuf,
+    lamella_xml: &mut LamellaXML,
+) -> Result<(), Box<dyn std::error::Error>> {
     match fs::read_to_string(path) {
-        Ok(xml_path) => {
-            match from_str::<SiteParameters>(&xml_path) {
-                Ok(xml) => {
-                    if let Some(angle) = xml.lamella_position.angle.value {
-                        lamella_xml.angle = angle;
-                    };
+        Ok(xml_path) => match from_str::<SiteParameters>(&xml_path) {
+            Ok(xml) => {
+                if let Some(angle) = xml.lamella_position.angle.value {
+                    lamella_xml.angle = angle;
+                };
 
-                    lamella_xml.lamella_status = xml.lamella_status;
-                },
-                Err(e) => { println!("Error parsing Lamella.xml: {}", e) }
+                lamella_xml.lamella_status = xml.lamella_status;
+            }
+            Err(e) => {
+                println!("Error parsing Lamella.xml: {}", e)
             }
         },
-        Err(e) => println!("Error reading Lamella.xml: {}", e)
+        Err(e) => println!("Error reading Lamella.xml: {}", e),
     }
 
     Ok(())
 }
 
-fn parse_pyramid(path: &PathBuf, grid_xml: &mut GridXML) -> Result<(), Box<dyn std::error::Error>> {
+fn parse_pyramid(path: &Path, grid_xml: &mut GridXML) -> Result<(), Box<dyn std::error::Error>> {
     match get_tileset_path(path, &grid_xml.grid_name) {
         Ok(path) => {
             if let Some(path) = path {
                 let path = path.join("T000-Z000-CH0").join("data").join("pyramid.xml");
 
                 match fs::read_to_string(path) {
-                    Ok(xml_path) => {
-                        match from_str::<ImageSet>(&xml_path) {
-                            Ok(parsed) => {
-                                grid_xml.full_size = (parsed.image_set.width, parsed.image_set.height);
-                            },
-                            Err(e) => { println!("Error parsing Pyramid.xml: {}", e) }
+                    Ok(xml_path) => match from_str::<ImageSet>(&xml_path) {
+                        Ok(parsed) => {
+                            grid_xml.full_size = (parsed.image_set.width, parsed.image_set.height);
+                        }
+                        Err(e) => {
+                            println!("Error parsing Pyramid.xml: {}", e)
                         }
                     },
-                    Err(e) => { println!("Error reading Pyramid.xml: {}", e) }
+                    Err(e) => {
+                        println!("Error reading Pyramid.xml: {}", e)
+                    }
                 }
             }
-        },
-        Err(e) => println!("Error getting tileset path: {}", e)
+        }
+        Err(e) => println!("Error getting tileset path: {}", e),
     }
 
     Ok(())
 }
 
-pub fn get_tileset_path(root: &PathBuf, grid: &String) -> Result<Option<PathBuf>, Box<dyn std::error::Error>> {
+pub fn get_tileset_path(
+    root: &Path,
+    grid: &String,
+) -> Result<Option<PathBuf>, Box<dyn std::error::Error>> {
     // Getting the path can be a bit tricky as it will be named either 'Tile Set (stitched)' or
     // 'Tile Set ([0-9]) (stitched)'
 
     let layers_path = root.join("LayersData").join(grid);
 
     match fs::read_dir(layers_path) {
-        Ok(dir) => {
-            Ok(dir.filter_map(Result::ok).find_map(|d| {
-                let folder = d.file_name();
-                let folder = folder.to_string_lossy();
+        Ok(dir) => Ok(dir.filter_map(Result::ok).find_map(|d| {
+            let folder = d.file_name();
+            let folder = folder.to_string_lossy();
 
-                return if folder.starts_with("Tile Set") && folder.ends_with("(stitched)") {
-                    Some(d.path())
-                } else {
-                    None
-                }
+            if folder.starts_with("Tile Set") && folder.ends_with("(stitched)") {
+                Some(d.path())
+            } else {
+                None
             }
-            ))
-        },
+        })),
         Err(e) => {
             println!("Error reading layers directory: {}", e);
             Err(Box::from(e))

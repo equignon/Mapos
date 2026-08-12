@@ -1,11 +1,11 @@
-use std::collections::{BTreeMap};
-use iced::{Color, Point, Rectangle, Size, Vector};
-use iced::advanced::image::{Handle};
-use iced::widget::canvas;
-use iced::widget::canvas::{Path, Program, Stroke, Text};
-use iced_graphics::geometry::Style;
 use crate::Message;
 use crate::project::maps::{LamellaSite, LamellaStatus};
+use iced::advanced::image::Handle;
+use iced::widget::canvas;
+use iced::widget::canvas::{Path, Program, Stroke, Text};
+use iced::{Color, Point, Rectangle, Size, Vector};
+use iced_graphics::geometry::Style;
+use std::collections::BTreeMap;
 
 //======================================== Canvas structs ========================================//
 pub(crate) struct ImageCanvas<'a> {
@@ -45,7 +45,7 @@ impl<'a> ImageCanvas<'a> {
             handle,
             image_size,
             rotation,
-            flipped
+            flipped,
         }
     }
 }
@@ -83,13 +83,8 @@ impl<'a> Program<Message> for ImageCanvas<'a> {
 
         // Draw image if one is selected
         if let Some(handle) = self.handle {
-            let viewport = Viewport::fit(
-                bounds,
-                self.image_size,
-                20.0,
-                self.rotation,
-                self.flipped,
-            );
+            let viewport =
+                Viewport::fit(bounds, self.image_size, 20.0, self.rotation, self.flipped);
 
             frame.with_save(|frame| {
                 // Place stitched image to the center of the canvas
@@ -130,59 +125,45 @@ impl<'a> Program<Message> for OverlayCanvas<'a> {
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-        let viewport = Viewport::fit(
-            bounds,
-            self.image_size,
-            20.0,
-            self.rotation,
-            self.flipped,
-        );
+        let viewport = Viewport::fit(bounds, self.image_size, 20.0, self.rotation, self.flipped);
 
         if let Some(lamellae) = self.lamellae {
             for lamella in lamellae {
-                let p = viewport.image_to_screen(Point::new(
-                    -lamella.position.x,
-                    lamella.position.y,
-                ));
+                let p =
+                    viewport.image_to_screen(Point::new(-lamella.position.x, lamella.position.y));
 
                 match lamella.status {
                     LamellaStatus::Success | LamellaStatus::InProgress => {
                         frame.stroke(
-                            &Path::circle(p,8.0),
+                            &Path::circle(p, 8.0),
                             Stroke {
                                 width: 2.0,
                                 style: Style::from(lamella.color.unwrap_or(Color::BLACK)),
                                 ..Default::default()
-                            }
+                            },
                         );
 
                         frame.stroke(
-                            &Path::line(
-                                Point::new(p.x - 8.0, p.y),
-                                Point::new(p.x + 8.0, p.y),
-                            ),
+                            &Path::line(Point::new(p.x - 8.0, p.y), Point::new(p.x + 8.0, p.y)),
                             Stroke {
                                 width: 2.0,
                                 style: Style::from(lamella.color.unwrap_or(Color::BLACK)),
                                 ..Default::default()
-                            }
+                            },
                         );
 
                         frame.stroke(
-                            &Path::line(
-                                Point::new(p.x, p.y - 8.0),
-                                Point::new(p.x, p.y + 8.0),
-                            ),
+                            &Path::line(Point::new(p.x, p.y - 8.0), Point::new(p.x, p.y + 8.0)),
                             Stroke {
                                 width: 2.0,
                                 style: Style::from(lamella.color.unwrap_or(Color::BLACK)),
                                 ..Default::default()
-                            }
+                            },
                         );
 
                         self.draw_lamella_label(&mut frame, lamella, p)
-                    },
-                    _ => {},
+                    }
+                    _ => {}
                 }
             }
             self.draw_legend(&mut frame, self.lamellae.unwrap());
@@ -235,7 +216,10 @@ impl Viewport {
     fn image_to_screen(&self, point: Point) -> Point {
         let center = self.center();
 
-        let scaled = Vector { x: point.x * self.scale, y: point.y * self.scale };
+        let scaled = Vector {
+            x: point.x * self.scale,
+            y: point.y * self.scale,
+        };
 
         // Stitched image is built with a rotation of 0 degree but all data within a Maps project
         // are stored with a rotation of 5 degrees. Thus, it needs to be taken in account when placing
@@ -260,12 +244,10 @@ impl Viewport {
 }
 
 impl<'a> OverlayCanvas<'a> {
-    fn draw_legend(&self, frame: &mut canvas::Frame, lamellae:&Vec<LamellaSite>) {
+    fn draw_legend(&self, frame: &mut canvas::Frame, lamellae: &[LamellaSite]) {
         let color_palette = lamellae
             .iter()
-            .filter(|l|
-                matches!(l.status, LamellaStatus::Success | LamellaStatus::InProgress)
-            )
+            .filter(|l| matches!(l.status, LamellaStatus::Success | LamellaStatus::InProgress))
             .map(|l| (l.angle as u32, l.color))
             .collect::<BTreeMap<_, _>>();
 
@@ -291,7 +273,7 @@ impl<'a> OverlayCanvas<'a> {
     }
 
     fn draw_lamella_label(&self, frame: &mut canvas::Frame, lamella: &LamellaSite, p: Point) {
-        frame.fill_text( Text {
+        frame.fill_text(Text {
             content: format!("{} - {}°", lamella.name, lamella.angle),
             position: Point::new(p.x + 15.0, p.y - 10.5),
             color: lamella.color.unwrap_or(Color::BLACK),

@@ -1,9 +1,9 @@
-use iced::{Element, Length};
-use iced::widget::{button, container, Canvas, column, row, ComboBox, stack, slider};
 use crate::MaposApp;
 use crate::messages::Message;
 use crate::program::canvas;
 use crate::styles::containers;
+use iced::widget::{Canvas, ComboBox, button, column, container, row, slider, stack};
+use iced::{Element, Length};
 
 impl MaposApp {
     pub(crate) fn view(&self) -> Element<'_, Message> {
@@ -21,14 +21,23 @@ impl MaposApp {
         );
 
         let flip_map = button("Flip grid").on_press(Message::FlipMap);
-        
+
         let flip_lamellae = button("Flip lamellae").on_press(Message::FlipLamellae);
 
         let rotation_slider = slider(-180.0..=180.0, self.rotation, Message::RotationChanged);
 
         let toolbar = container(
-            row![load_image, delete_image, grid_select, flip_map, flip_lamellae, rotation_slider].spacing(10)
-        ).style(|_| containers::toolbar());
+            row![
+                load_image,
+                delete_image,
+                grid_select,
+                flip_map,
+                flip_lamellae,
+                rotation_slider
+            ]
+            .spacing(10),
+        )
+        .style(|_| containers::toolbar());
 
         /*--------------------------------------- Canvas -----------------------------------------*/
 
@@ -39,7 +48,9 @@ impl MaposApp {
                     grid_ref.map_size,
                     self.rotation,
                     self.flipped,
-                )).width(Length::Fill).height(Length::Fill);
+                ))
+                .width(Length::Fill)
+                .height(Length::Fill);
 
                 if self.handle.is_some() {
                     let overlay = Canvas::new(canvas::OverlayCanvas::new(
@@ -47,7 +58,9 @@ impl MaposApp {
                         grid_ref.map_size,
                         self.rotation,
                         self.flipped,
-                    )).width(Length::Fill).height(Length::Fill);
+                    ))
+                    .width(Length::Fill)
+                    .height(Length::Fill);
 
                     stack![image, overlay]
                 } else {
@@ -60,7 +73,6 @@ impl MaposApp {
             stack![container("").width(Length::Fill).height(Length::Fill)]
         };
 
-
         let canvas_container = container(canvas)
             .width(Length::Fill)
             .height(Length::Fill)
@@ -68,6 +80,10 @@ impl MaposApp {
 
         /*--------------------------------------- Layout -----------------------------------------*/
 
-        column![toolbar, canvas_container].padding(10).spacing(10).height(Length::Fill).into()
+        column![toolbar, canvas_container]
+            .padding(10)
+            .spacing(10)
+            .height(Length::Fill)
+            .into()
     }
 }

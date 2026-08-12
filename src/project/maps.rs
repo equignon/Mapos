@@ -1,9 +1,9 @@
-use std::collections::HashMap;
-use iced::Color;
-use image::{RgbaImage};
-use rfd::FileDialog;
 use crate::project::tileset::create_map;
-pub(crate) use crate::project::xml::{parse_project, XmlData, Position, LamellaStatus};
+pub(crate) use crate::project::xml::{LamellaStatus, Position, XmlData, parse_project};
+use iced::Color;
+use image::RgbaImage;
+use rfd::FileDialog;
+use std::collections::HashMap;
 
 //======================================= MapsData structs =======================================//
 
@@ -35,7 +35,9 @@ impl MapsData {
         self.maps.insert(key, grid);
     }
 
-    pub(crate) fn delete_grid(&mut self, key: &str) -> Option<GridData> { self.maps.remove(key) }
+    pub(crate) fn delete_grid(&mut self, key: &str) -> Option<GridData> {
+        self.maps.remove(key)
+    }
 }
 
 impl GridData {
@@ -59,21 +61,19 @@ impl LamellaSite {
         color: Option<Color>,
         angle: f32,
         status: LamellaStatus,
-    ) -> Self { Self {
-        name,
-        position,
-        color,
-        angle,
-        status,
+    ) -> Self {
+        Self {
+            name,
+            position,
+            color,
+            angle,
+            status,
         }
     }
 }
 
 impl Position {
-    pub(crate) fn new(
-        x: f32,
-        y: f32,
-    ) -> Self {
+    pub(crate) fn new(x: f32, y: f32) -> Self {
         Self { x, y }
     }
 }

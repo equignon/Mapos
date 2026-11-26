@@ -1,5 +1,15 @@
 # Changes
 
+## [Unreleased]
+
+### Added
+
+- Unit test
+
+### Fixed
+
+- Fixed wrong application version in Cargo.toml
+
 ## v0.1.1
 
 - Initial release of Mapos.

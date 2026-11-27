@@ -174,7 +174,7 @@ fn create_lamella_sites(
     for lamella in lamella_xml {
         // Determine lamella milling angle
 
-        let angle = (lamella.angle * 100.0).floor() as u32;
+        let angle = lamella.convert_angle();
 
         let color = angle_palette.get(&angle).copied();
 
@@ -237,7 +237,7 @@ fn angle_palette(xml: &[LamellaXML]) -> Result<HashMap<u32, Color>, Box<dyn std:
                 LamellaStatus::Success | LamellaStatus::InProgress
             )
         })
-        .map(|l| (l.angle * 100.0).floor() as u32)
+        .map(|l| l.convert_angle())
         .collect::<BTreeSet<_>>();
 
     // Assign one color from a premade palette to each angle if less than 7 different angles are present.
@@ -288,34 +288,34 @@ mod tests {
     #[test]
     fn angle_palette_assigns_premade_colors_in_ascending_angle_order() {
         let xml = vec![
-            lamella("a", 0.0, 0.0, FRAC_PI_6, LamellaStatus::Success), // -> 52
-            lamella("b", 0.0, 0.0, 0.104721, LamellaStatus::Success),  // -> 10
+            lamella("a", 0.0, 0.0, FRAC_PI_6, LamellaStatus::Success), // 30° AT -> 33
+            lamella("b", 0.0, 0.0, 0.104721, LamellaStatus::Success),  // 6° AT -> 9
         ];
 
         let palette = angle_palette(&xml).unwrap();
 
         let keys: BTreeSet<u32> = palette.keys().copied().collect();
-        assert_eq!(keys, BTreeSet::from([10, 52]));
-        // BTreeSet iteration is ascending: 10 gets premade[0], 52 gets premade[1]
-        assert_eq!(palette.get(&10), Some(&Color::from_rgb8(0, 128, 255)));
-        assert_eq!(palette.get(&52), Some(&Color::from_rgb8(127, 0, 255)));
+        assert_eq!(keys, BTreeSet::from([9, 33]));
+        // BTreeSet iteration is ascending: 9 gets premade[0], 33 gets premade[1]
+        assert_eq!(palette.get(&9), Some(&Color::from_rgb8(0, 128, 255)));
+        assert_eq!(palette.get(&33), Some(&Color::from_rgb8(127, 0, 255)));
     }
 
     #[test]
     fn angle_palette_excludes_failed_and_unknown_lamellae() {
         let xml = vec![
-            lamella("ok", 0.0, 0.0, 0.104721, LamellaStatus::Success), // -> 10
-            lamella("failed", 0.0, 0.0, 0.314, LamellaStatus::Failed), // -> 31
-            lamella("unknown", 0.0, 0.0, 0.4, LamellaStatus::Unknown), // -> 40
+            lamella("ok", 0.0, 0.0, 0.104721, LamellaStatus::Success), // 6° AT -> 9
+            lamella("failed", 0.0, 0.0, 0.314, LamellaStatus::Failed), // 18.0° AT -> 21
+            lamella("unknown", 0.0, 0.0, 0.4, LamellaStatus::Unknown), // 22.9° AT -> 26
         ];
 
         let palette = angle_palette(&xml).unwrap();
 
         assert_eq!(palette.len(), 1);
-        assert!(palette.contains_key(&10));
-        assert!(!palette.contains_key(&31), "Failed angles must be excluded");
+        assert!(palette.contains_key(&9));
+        assert!(!palette.contains_key(&21), "Failed angles must be excluded");
         assert!(
-            !palette.contains_key(&40),
+            !palette.contains_key(&26),
             "Unknown angles must be excluded"
         );
     }
@@ -323,22 +323,25 @@ mod tests {
     #[test]
     fn angle_palette_includes_in_progress_lamellae() {
         let xml = vec![
-            lamella("ok", 0.0, 0.0, 0.104721, LamellaStatus::Success), // -> 10
-            lamella("wip", 0.0, 0.0, 0.2, LamellaStatus::InProgress),  // -> 20
+            lamella("ok", 0.0, 0.0, 0.104721, LamellaStatus::Success), // 6° AT -> 9
+            lamella("wip", 0.0, 0.0, 0.2, LamellaStatus::InProgress),  // 11.5° AT -> 14
         ];
 
         let palette = angle_palette(&xml).unwrap();
 
         assert_eq!(palette.len(), 2);
+        assert!(palette.contains_key(&9), "Success angles must be included");
         assert!(
-            palette.contains_key(&20),
+            palette.contains_key(&14),
             "InProgress angles must be included"
         );
     }
 
     #[test]
     fn angle_palette_keeps_all_seven_distinct_angles_in_random_branch() {
-        let angles = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07];
+        // AT of 0°, 5°, 10°, 15°, 20°, 25°, 30° -> milling angles 3, 8, 13, 18, 23, 28, 33
+        let degrees: [f32; 7] = [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0];
+        let angles: Vec<f32> = degrees.iter().map(|&deg| deg.to_radians()).collect();
         let xml: Vec<LamellaXML> = angles
             .iter()
             .enumerate()
@@ -353,7 +356,7 @@ mod tests {
             "random branch must still assign one color per angle"
         );
         let keys: BTreeSet<u32> = palette.keys().copied().collect();
-        assert_eq!(keys, BTreeSet::from([1, 2, 3, 4, 5, 6, 7]));
+        assert_eq!(keys, BTreeSet::from([3, 8, 13, 18, 23, 28, 33]));
     }
 
     #[test]
@@ -397,7 +400,8 @@ mod tests {
             "y was {}",
             site.position.y
         );
-        assert!((site.angle - 10.0).abs() < 1e-3, "angle was {}", site.angle);
+        // 0.104721 rad AT = 6° -> 6 + 3 = 9° milling angle
+        assert!((site.angle - 9.0).abs() < 1e-3, "angle was {}", site.angle);
         assert_eq!(site.color, Some(Color::from_rgb8(0, 128, 255)));
         assert_eq!(site.name, "lam_a");
         assert!(matches!(site.status, LamellaStatus::Success));

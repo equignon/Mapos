@@ -257,6 +257,17 @@ impl Layer {
     }
 }
 
+impl LamellaXML {
+    // Cryo.data stores the stage alpha tilt (AT) in radians. It seems to have a 3 degree offset
+    // so to calculate it, it is needed to convert it to degrees then add +3 before rounding it.
+
+    pub fn convert_angle(&self) -> u32 {
+        const MILLING_ANGLE_OFFSET_DEG: f32 = 3.0;
+
+        (self.angle.to_degrees() + MILLING_ANGLE_OFFSET_DEG).round() as u32
+    }
+}
+
 //========================================== Functions ===========================================//
 
 pub fn parse_project(path: PathBuf) -> Result<XmlData, Box<dyn std::error::Error>> {

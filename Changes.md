@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- Fixed wrongly displayed lamella angles
 - Fixed wrong application version in Cargo.toml
 
 ## v0.1.1

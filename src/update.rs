@@ -167,21 +167,21 @@ impl MaposApp {
         self.pan = Vector::new(0.0, 0.0);
         self.rotation = 0.0;
 
-        if let Some(key) = self.selected_grid.as_ref() {
-            if let Some(grid) = self.app_maps.maps.get_mut(key) {
-                if self.flipped_grid {
-                    imageops::flip_horizontal_in_place(&mut grid.stitched_map);
+        if let Some(key) = self.selected_grid.as_ref()
+            && let Some(grid) = self.app_maps.maps.get_mut(key)
+        {
+            if self.flipped_grid {
+                imageops::flip_horizontal_in_place(&mut grid.stitched_map);
 
-                    for lamella in grid.lamellae.iter_mut() {
-                        lamella.position.x *= -1.0;
-                    }
+                for lamella in grid.lamellae.iter_mut() {
+                    lamella.position.x *= -1.0;
                 }
+            }
 
-                if self.flipped_lamellae {
-                    for lamella in grid.lamellae.iter_mut() {
-                        lamella.position.x *= -1.0;
-                        lamella.position.y *= -1.0;
-                    }
+            if self.flipped_lamellae {
+                for lamella in grid.lamellae.iter_mut() {
+                    lamella.position.x *= -1.0;
+                    lamella.position.y *= -1.0;
                 }
             }
         }

@@ -85,4 +85,3 @@ cargo test --locked
 
 - Develop on `dev`; PRs merge into `main`. CI triggers on `main` push/PR.
 - Releases: pushing a `v*` tag cross-builds Linux x86_64, Windows x86_64, and macOS (x86_64 + arm64).
-- `Cargo.toml` version (0.1.0) lags `Changes.md` (v0.1.1) — keep them in sync when releasing.

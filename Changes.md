@@ -4,6 +4,7 @@
 
 ### Added
 
+- Zooming and panning map
 - Unit test
 
 ### Fixed

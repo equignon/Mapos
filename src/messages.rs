@@ -9,4 +9,10 @@ pub(crate) enum Message {
     FlipMap,
     FlipLamellae,
     RotationChanged(f32),
+    ZoomChanged {
+        factor: f32,
+        pan_delta: iced::Vector,
+    },
+    PanChanged(iced::Vector),
+    ResetView,
 }

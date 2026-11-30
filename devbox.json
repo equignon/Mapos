@@ -1,0 +1,31 @@
+{
+    "packages": [
+        "rustup@latest",
+        "libiconv@latest",
+        "wayland@latest",
+        "libxkbcommon@latest",
+        "vulkan-loader@latest",
+        "libGL@latest",
+        "xorg.libX11@latest",
+        "xorg.libXcursor@latest",
+        "xorg.libXi@latest",
+        "xorg.libXrandr@latest"
+    ],
+    "env": {
+      "PROJECT_DIR": "$PWD"
+    },
+    "shell": {
+        "init_hook": [
+            "export LD_LIBRARY_PATH=$DEVBOX_PACKAGES_DIR/lib:$LD_LIBRARY_PATH",
+            "rustup default stable",
+            "cargo fetch"
+        ],
+        "scripts": {
+            "build-docs": "cargo doc",
+            "start": "cargo run",
+            "run_test": [
+                "cargo test -- --show-output"
+            ]
+        }
+    }
+}

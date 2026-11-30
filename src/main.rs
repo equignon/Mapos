@@ -6,6 +6,7 @@ mod update;
 mod view;
 
 use crate::project::MapsData;
+use iced::Vector;
 use iced::widget::combo_box;
 use iced::widget::image as iced_image;
 use messages::Message;
@@ -20,7 +21,10 @@ struct MaposApp {
 
     img_size: (f32, f32),
     rotation: f32,
-    flipped: bool,
+    flipped_grid: bool,
+    flipped_lamellae: bool,
+    zoom: f32,
+    pan: Vector,
 }
 
 //======================================== Application GUI =======================================//
@@ -34,7 +38,10 @@ impl MaposApp {
             handle: None,
             img_size: (0.0, 0.0),
             rotation: 0.0,
-            flipped: false,
+            flipped_grid: false,
+            flipped_lamellae: false,
+            zoom: 1.0,
+            pan: Vector::new(0.0, 0.0),
         }
     }
 }

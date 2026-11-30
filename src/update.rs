@@ -1,9 +1,9 @@
 use crate::MaposApp;
 use crate::messages::Message;
 use crate::project::MapsData;
-use iced::Task;
 use iced::widget::combo_box;
 use iced::widget::image as iced_image;
+use iced::{Task, Vector};
 use image::imageops;
 
 impl MaposApp {
@@ -16,6 +16,9 @@ impl MaposApp {
             Message::FlipMap => self.flip_map(),
             Message::FlipLamellae => self.flip_lamellae(),
             Message::RotationChanged(rotation) => self.change_rotation(rotation),
+            Message::ZoomChanged { factor, pan_delta } => self.change_zoom(factor, pan_delta),
+            Message::PanChanged(pan) => self.change_pan(pan),
+            Message::ResetView => self.reset_view(),
         }
     }
 
@@ -110,7 +113,7 @@ impl MaposApp {
                     lamella.position.x *= -1.0;
                 }
 
-                self.flipped = !self.flipped;
+                self.flipped_grid = !self.flipped_grid;
 
                 return Task::done(Message::ChangeMap);
             }
@@ -131,6 +134,8 @@ impl MaposApp {
                     lamella.position.y *= -1.0;
                 }
 
+                self.flipped_lamellae = !self.flipped_lamellae;
+
                 return Task::done(Message::ChangeMap);
             }
         }
@@ -142,5 +147,48 @@ impl MaposApp {
         // Update the rotation
         self.rotation = rotation;
         Task::none()
+    }
+
+    fn change_zoom(&mut self, factor: f32, pan_delta: iced::Vector) -> Task<Message> {
+        self.zoom = (self.zoom * factor).clamp(0.1, 50.0);
+        self.pan += pan_delta;
+
+        Task::none()
+    }
+
+    fn change_pan(&mut self, pan: iced::Vector) -> Task<Message> {
+        self.pan += pan;
+
+        Task::none()
+    }
+
+    fn reset_view(&mut self) -> Task<Message> {
+        self.zoom = 1.0;
+        self.pan = Vector::new(0.0, 0.0);
+        self.rotation = 0.0;
+
+        if let Some(key) = self.selected_grid.as_ref()
+            && let Some(grid) = self.app_maps.maps.get_mut(key)
+        {
+            if self.flipped_grid {
+                imageops::flip_horizontal_in_place(&mut grid.stitched_map);
+
+                for lamella in grid.lamellae.iter_mut() {
+                    lamella.position.x *= -1.0;
+                }
+            }
+
+            if self.flipped_lamellae {
+                for lamella in grid.lamellae.iter_mut() {
+                    lamella.position.x *= -1.0;
+                    lamella.position.y *= -1.0;
+                }
+            }
+        }
+
+        self.flipped_grid = false;
+        self.flipped_lamellae = false;
+
+        Task::done(Message::ChangeMap)
     }
 }

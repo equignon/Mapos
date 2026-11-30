@@ -26,6 +26,8 @@ impl MaposApp {
 
         let rotation_slider = slider(-180.0..=180.0, self.rotation, Message::RotationChanged);
 
+        let reset_view = button("Reset").on_press(Message::ResetView);
+
         let toolbar = container(
             row![
                 load_image,
@@ -33,7 +35,8 @@ impl MaposApp {
                 grid_select,
                 flip_map,
                 flip_lamellae,
-                rotation_slider
+                rotation_slider,
+                reset_view,
             ]
             .spacing(10),
         )
@@ -47,7 +50,9 @@ impl MaposApp {
                     self.handle.as_ref(),
                     grid_ref.map_size,
                     self.rotation,
-                    self.flipped,
+                    self.flipped_grid,
+                    self.zoom,
+                    self.pan,
                 ))
                 .width(Length::Fill)
                 .height(Length::Fill);
@@ -57,7 +62,9 @@ impl MaposApp {
                         Some(&grid_ref.lamellae),
                         grid_ref.map_size,
                         self.rotation,
-                        self.flipped,
+                        self.flipped_lamellae,
+                        self.zoom,
+                        self.pan,
                     ))
                     .width(Length::Fill)
                     .height(Length::Fill);

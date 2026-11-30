@@ -1,5 +1,17 @@
 # Changes
 
+## v0.1.3
+
+### Added
+
+- Zooming and panning map
+- Unit test
+
+### Fixed
+
+- Fixed wrongly displayed lamella angles
+- Fixed wrong application version in Cargo.toml
+
 ## v0.1.1
 
 - Initial release of Mapos.

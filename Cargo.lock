@@ -1968,7 +1968,7 @@ dependencies = [
 
 [[package]]
 name = "mapos"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "iced",
  "iced_graphics",

@@ -1,5 +1,12 @@
-pub(crate) mod maps;
+pub mod maps;
 mod tileset;
-mod xml;
+pub mod xml;
 
 pub use maps::MapsData;
+
+#[cfg(test)]
+mod maps_test;
+#[cfg(test)]
+mod tileset_test;
+#[cfg(test)]
+mod xml_test;

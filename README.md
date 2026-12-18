@@ -1,3 +1,6 @@
+[![CI](https://github.com/equignon/Mapos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/equignon/Mapos/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/equignon/Mapos)](https://github.com/equignon/Mapos/releases/latest)
+
 # Mapos
 
 Mapos is a small application to display data processed with Thermo Scientific Maps Software. 

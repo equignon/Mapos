@@ -1,1 +1,4 @@
-pub(crate) mod canvas;
+pub mod canvas;
+
+#[cfg(test)]
+mod test;
